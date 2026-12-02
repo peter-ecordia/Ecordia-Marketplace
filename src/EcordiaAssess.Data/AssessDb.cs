@@ -126,6 +126,7 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
     public DbSet<Referral> Referrals => Set<Referral>();
     public DbSet<RegisterSync> RegisterSyncs => Set<RegisterSync>();
     public DbSet<CustomSkill> CustomSkills => Set<CustomSkill>();
+    public DbSet<CentreFavourite> CentreFavourites => Set<CentreFavourite>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -190,6 +191,7 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         b.Entity<Referral>().ToTable("Referral");
         b.Entity<RegisterSync>().ToTable("RegisterSync");
         b.Entity<CustomSkill>().ToTable("CustomSkill");
+        b.Entity<CentreFavourite>().ToTable("CentreFavourite", t => t.UseSqlOutputClause(false)).HasKey(f => new { f.CentreId, f.AssessorId });
 
         // The foreign keys in database/001, so EF saves rows in the right order (the entities have no navigations).
         void Fk<TDep, TPrin>(System.Linq.Expressions.Expression<Func<TDep, object?>> key) where TDep : class where TPrin : class =>
@@ -238,5 +240,7 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         b.Entity<Referral>().HasOne<Assessor>().WithMany().HasForeignKey(x => x.ReferrerId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<Referral>().HasOne<Assessor>().WithMany().HasForeignKey(x => x.ReferredId).OnDelete(DeleteBehavior.NoAction);
         Fk<CustomSkill, Assessor>(x => x.AssessorId);
+        Fk<CentreFavourite, Centre>(x => x.CentreId);
+        Fk<CentreFavourite, Assessor>(x => x.AssessorId);
     }
 }

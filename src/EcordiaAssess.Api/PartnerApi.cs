@@ -34,13 +34,43 @@ public static class PartnerApi
         var v1 = app.MapGroup("/v1").WithTags("Ecordia Assess");
 
         // ---- Search ----
-        v1.MapGet("/assessors", async (string? standard, string? aim, string? q, string? mode, bool? verified, int? maxHourlyPence, HttpContext http, CentreService centres, CancellationToken ct) =>
+        v1.MapGet("/assessors", async (string? standard, string? aim, string? q, string? mode, bool? verified, int? maxHourlyPence, bool? favourites, HttpContext http, CentreService centres, CancellationToken ct) =>
         {
-            await AuthAsync(http, ct, centre: false);
+            // With the Ecordia-Centre header each assessor says whether they're one of that centre's favourites;
+            // favourites=true (which needs the header) lists only those.
+            var forCentre = favourites == true || !string.IsNullOrEmpty(http.Request.Headers["Ecordia-Centre"].ToString());
+            var caller = await AuthAsync(http, ct, centre: forCentre);
+            using var _ = caller.CentreId is { } c ? DbScope.Use(DbScope.ForCentre(c)) : null;
             var kind = standard is not null ? "standard" : aim is not null ? "aim" : null;
-            var cards = await centres.SearchAsync(new SearchFilter(kind, standard ?? aim, q, mode, verified == true, maxHourlyPence), ct, 100);
-            return Results.Ok(cards.Select(AssessorJson));
-        }).WithSummary("Find assessors by apprenticeship standard or learning aim, with rates, expense rates, availability, verification and ratings.");
+            var cards = await centres.SearchAsync(new SearchFilter(kind, standard ?? aim, q, mode, verified == true, maxHourlyPence, "rating", favourites == true ? caller.CentreId : null), ct, 100);
+            var favs = caller.CentreId is { } id ? await centres.FavouriteIdsAsync(id, ct) : null;
+            return Results.Ok(cards.Select(x => AssessorJson(x, favs?.Contains(x.Assessor.Id))));
+        }).WithSummary("Find assessors by apprenticeship standard or learning aim, with rates, expense rates, availability, verification and ratings. Send Ecordia-Centre to mark the centre's favourites; favourites=true lists only those.");
+
+        // ---- Favourites (the centre's own list, shared by its team; the assessor isn't told) ----
+        v1.MapGet("/centre/favourites", async (HttpContext http, CentreService centres, CancellationToken ct) =>
+        {
+            var caller = await AuthAsync(http, ct);
+            using var _ = DbScope.Use(DbScope.ForCentre(caller.CentreId!.Value));
+            var list = await centres.FavouritesAsync(caller.CentreId.Value, ct);
+            return Results.Ok(list.Select(f => new { assessor = AssessorJson(f.Card, true), bookable = f.Bookable, added_by = f.AddedBy, added = f.AddedUtc }));
+        }).WithSummary("The centre's favourite assessors, newest first. Favourites not taking bookings at the moment stay on the list with bookable false.");
+
+        v1.MapPut("/centre/favourites/{assessorId:guid}", async (Guid assessorId, string? by, HttpContext http, CentreService centres, CancellationToken ct) =>
+        {
+            var caller = await AuthAsync(http, ct);
+            using var _ = DbScope.Use(DbScope.ForCentre(caller.CentreId!.Value));
+            await centres.AddFavouriteAsync(caller.CentreId.Value, assessorId, caller.Actor(by), ct);
+            return Results.NoContent();
+        }).WithSummary("Add an assessor to the centre's favourites (doing it twice is fine). 'by' names the person, for the audit trail.");
+
+        v1.MapDelete("/centre/favourites/{assessorId:guid}", async (Guid assessorId, string? by, HttpContext http, CentreService centres, CancellationToken ct) =>
+        {
+            var caller = await AuthAsync(http, ct);
+            using var _ = DbScope.Use(DbScope.ForCentre(caller.CentreId!.Value));
+            await centres.RemoveFavouriteAsync(caller.CentreId.Value, assessorId, caller.Actor(by), ct);
+            return Results.NoContent();
+        }).WithSummary("Take an assessor off the centre's favourites (doing it twice is fine).");
 
         v1.MapGet("/assessors/{id:guid}", async (Guid id, HttpContext http, CentreService centres, AssessDb db, CancellationToken ct) =>
         {
@@ -188,7 +218,10 @@ public static class PartnerApi
         return new Caller(partner, centreId);
     }
 
-    private static object AssessorJson(AssessorCard c)
+    private static object AssessorJson(AssessorCard c) => AssessorJson(c, null);
+
+    /// <summary>favourite: whether the calling centre has them as a favourite (null when no centre was named).</summary>
+    private static object AssessorJson(AssessorCard c, bool? favourite)
     {
         var a = c.Assessor;
         return new
@@ -201,6 +234,7 @@ public static class PartnerApi
             rating = new { average = a.Rating, count = a.RatingCount },
             jobs_completed = c.Completed, expired_documents = c.Expired,
             skills = c.Skills.Select(s => new { kind = s.Kind, code = s.Code, title = s.Title }),
+            favourite,
         };
     }
 

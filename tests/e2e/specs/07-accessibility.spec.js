@@ -27,7 +27,7 @@ test('7.2 Assessor pages', async ({ page }) => {
 
 test('7.3 Centre pages', async ({ page }) => {
   await signIn(page, people.centreAdmin);
-  for (const url of ['/Centre', '/Centre/Search', '/Centre/Bookings?show=all', '/Centre/Reports', '/Centre/Team', '/Centre/Settings']) await check(page, url);
+  for (const url of ['/Centre', '/Centre/Search', '/Centre/Favourites', '/Centre/Search?fav=true', '/Centre/Bookings?show=all', '/Centre/Reports', '/Centre/Team', '/Centre/Settings']) await check(page, url);
   await page.goto('/Centre/Bookings?show=all');
   const first = page.locator('table.data a').first();
   if (await first.count()) await check(page, await first.getAttribute('href') ?? '/Centre');

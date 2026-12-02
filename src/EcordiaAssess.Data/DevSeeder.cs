@@ -176,6 +176,11 @@ public static class DevSeeder
         if (!await db.FreePeriodClaims.AnyAsync(c => c.CardFingerprint == "fp_repeat_test", ct)
             && await db.Assessors.Join(db.Accounts, a => a.AccountId, x => x.Id, (a, x) => new { a.Id, x.Email }).FirstOrDefaultAsync(x => x.Email == "new.assessor@assess.test", ct) is { } priya)
             db.FreePeriodClaims.Add(new FreePeriodClaim { Id = Guid.CreateVersion7(), AssessorId = priya.Id, Email = priya.Email, CardFingerprint = "fp_repeat_test", Months = 3, CreatedUtc = DateTime.UtcNow });
+        // Favourites (DB 005): the practice centre starts with Alex Rivers as a favourite, added by Sam Patel. Only once,
+        // so a favourite someone removes on purpose doesn't come back.
+        if (!await db.CentreFavourites.AnyAsync(ct)
+            && await db.Assessors.Join(db.Accounts, a => a.AccountId, x => x.Id, (a, x) => new { a.Id, x.Email }).FirstOrDefaultAsync(x => x.Email == "assessor@assess.test", ct) is { } alex)
+            db.CentreFavourites.Add(new CentreFavourite { CentreId = CentreId, AssessorId = alex.Id, AddedByAccountId = await db.Accounts.Where(x => x.Email == "centre@assess.test").Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct), AddedUtc = DateTime.UtcNow });
         await db.SaveChangesAsync(ct);
     }
 }

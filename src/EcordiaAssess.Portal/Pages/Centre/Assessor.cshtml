@@ -4,9 +4,9 @@
 <p><a href="/Centre/Search">← Find an assessor</a></p>
 <div class="head">
     <div><h1>@a.DisplayName</h1>@if (a.Headline is { } h) { <p class="muted">@h</p> }</div>
-    <div class="actions">@if (Model.Bookable) { <a class="btn primary" href="/Centre/Request/@a.Id">Request a quote</a> }</div>
+    <div class="actions">@if (Model.Bookable) { <a class="btn primary" href="/Centre/Request/@a.Id">Request a quote</a> } <partial name="_FavouriteButton" model="(a.Id, Model.Favourite)" /></div>
 </div>
-@if (!Model.Bookable) { <div class="note">This assessor isn't taking bookings at the moment.</div> }
+@if (!Model.Bookable) { <div class="note">This assessor isn't taking bookings at the moment.@(Model.Favourite ? " They stay on your favourites, so you can book them when they're back." : "")</div> }
 <div class="grid cols-2">
 <section class="panel">
     <h2>About</h2>

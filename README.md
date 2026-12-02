@@ -44,7 +44,7 @@ Stripe is simulated (`/dev/stripe/*` pages) when there's no `Payments:SecretKey`
 practice e-portfolio uses the API key `ea_practice_eportfolio_key_for_development_only_0001` and centre id
 `practice-centre-1`.
 
-Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tests) against a running development copy.
+Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser tests in `tests/e2e`, Scripts 1–10) against a running development copy.
 
 ## What's built (phase 1)
 
@@ -100,6 +100,10 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
     sector subject area.
   - All values on Platform › Launch incentives, each change logged with the old and new values; those who already
     qualified keep their terms (copied onto their rows).
+- **Favourite assessors (DB 005):** centre staff press Add to favourites on a search card or profile; the list belongs
+  to the centre (the whole team sees it, with who added each), only that centre can see it and the assessor isn't told.
+  Favourites page, a dashboard card, a Favourites only search filter, and `/v1/centre/favourites` plus
+  `favourites=true` / `favourite` on `/v1/assessors` in the partner API. Favourites not taking bookings stay on the list.
 - **Revenue (spec 7):** listing subscriptions and the booking fee (higher of a percentage or a minimum, on top of the
   quote, plus VAT).
 - **Data protection (spec 8), keeping work on the platform (spec 9):** contact details hidden until a booking is
@@ -146,9 +150,13 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
     (so each centre's 90 days start when it joins). Open [DECISION]s built as the spec text says: card up front;
     changes don't affect those who already qualified; a lapsed referrer's reward is held; Ecordia can add a referral
     by hand. The monthly cap resets every 12 months from the first payment.
-12. **Register feeds:** the addresses and column names are settings (Registers section), set on a development copy
-    to practice feeds at `/dev/registers/*`. The live Skills England, LARS and Ofqual feeds have not been run: check
-    their addresses and field names, then set `Registers:Enabled` on the worker.
+12. **Register feeds (live since 2 Dec 2026):** Skills England `https://skillsengland.education.gov.uk/api/apprenticeshipstandards`
+    (JSON, every version: the latest kept); LARS from its download page (the newest `LearningDelivery_V…_CSV.Zip` link is
+    followed, as the file name changes with each version), using RgltnStartDate and OperationalStartDate, else
+    EffectiveFrom; Ofqual `Qualifications.csv` fills regulation dates LARS lacks and adds the qualifications LARS doesn't
+    list (those not offered in England, such as OCN NI's 610/7339/8 = 61073398) under their number without slashes.
+    First run: 924 standards and 146,607 learning aims in about 30 seconds. Development copies add the practice feeds
+    (`AlsoUrl`) so the tests keep their cases. The worker has `Registers:Enabled` on.
 
 ## Not built yet
 
@@ -156,7 +164,6 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
 | --- | --- |
 | Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** needs an Ecordia patch using this API. |
 | Practice IQAs | iqa@assess.test and iqa2@assess.test review disputes on a development copy. |
-| Real register feeds | Set the Skills England, LARS and Ofqual addresses and columns (Registers section) and run once from Platform › Registers. |
 | Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
 | Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |
 | Monthly statements for assessors' payouts, IR35 wording, final terms | Legal text to write. |

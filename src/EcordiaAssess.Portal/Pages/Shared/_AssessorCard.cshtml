@@ -1,0 +1,25 @@
+@using EcordiaAssess.Core
+@model AssessorCardView
+@{ var c = Model.Card; var a = c.Assessor; }
+<article class="profile-card" id="a-@a.Id">
+    <h2><a href="/Centre/Assessor/@a.Id">@a.DisplayName</a>@if (Model.Favourite) { <span class="chip fav-chip"><span aria-hidden="true">★ </span>Favourite</span> }</h2>
+    <div class="actions"><partial name="_Verification" model="a.Verification" />
+        @if (a.Rating is { } r) { <span class="stars" aria-label="Rated @r out of 5 by @a.RatingCount centres">@BookingView.Stars((int)Math.Round(r))</span><span class="small muted">(@a.RatingCount)</span> } else { <span class="small muted">No ratings yet</span> }
+        @if (c.Expired > 0) { <span class="chip warn">@c.Expired expired document@(c.Expired == 1 ? "" : "s")</span> }
+    </div>
+    @if (Model.Note is { } note) { <p class="small muted" style="margin:0">@note</p> }
+    @if (a.Headline is { } h) { <p style="margin:0">@h</p> }
+    <div class="rates">
+        @if (a.HourlyPence is { } hr) { <span><strong>@Money.Format(hr)</strong>/hour</span> }
+        @if (a.PerAssessmentPence is { } pa) { <span><strong>@Money.Format(pa)</strong>/assessment</span> }
+        @if (a.DayPence is { } d) { <span><strong>@Money.Format(d)</strong>/observation day</span> }
+        <span class="muted">@(a.VatRegistered ? "plus VAT" : "no VAT")</span>
+    </div>
+    <div class="small muted">@(a.Remote && a.InPerson ? "Remote and in person" : a.Remote ? "Remote only" : "In person only")@(a.InPerson && a.Postcode is not null ? $", from {a.Postcode} ({a.TravelMiles ?? 0} miles)" : "") · @c.Completed job@(c.Completed == 1 ? "" : "s") done</div>
+    <div class="tags">@foreach (var s in c.Skills.Take(5)) { <span class="tag">@s.Title</span> }@if (c.Skills.Count > 5) { <span class="tag">+@(c.Skills.Count - 5) more</span> }@if (c.Custom is { Count: > 0 } cu) { <span class="tag">+@cu.Count not on the national register</span> }</div>
+    <div class="actions" style="margin-top:auto">
+        <a class="btn" href="/Centre/Assessor/@a.Id">View profile</a>
+        @if (Model.Bookable) { <a class="btn primary" href="/Centre/Request/@a.Id@(Model.Skill is { } sk ? "?skill=" + Uri.EscapeDataString(sk) : "")">Request a quote</a> }
+        <partial name="_FavouriteButton" model="(a.Id, Model.Favourite)" />
+    </div>
+</article>

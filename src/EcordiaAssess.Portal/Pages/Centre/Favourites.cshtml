@@ -1,0 +1,20 @@
+@page
+@model FavouritesModel
+@{ ViewData["Title"] = "Favourite assessors"; }
+<div class="head"><h1>Favourite assessors</h1><a class="btn primary" href="/Centre/Search">Find an assessor</a></div>
+<p class="muted">Your centre's favourites: everyone in your team sees the same list. Only your centre can see it; assessors aren't told.</p>
+@if (Model.List.Count == 0)
+{
+    <div class="panel"><p>No favourites yet. On <a href="/Centre/Search">Find an assessor</a> or an assessor's profile, press <strong>Add to favourites</strong>.</p></div>
+}
+else
+{
+    <div class="profile-cards">
+    @foreach (var f in Model.List)
+    {
+        var note = $"Added by {f.AddedBy ?? "your team"} on {f.AddedUtc.ToLocalTime():d MMM yyyy}" + (f.Bookable ? "" : ". Not taking bookings at the moment.");
+        <partial name="_AssessorCard" model="new AssessorCardView(f.Card, true, null, f.Bookable, note)" />
+    }
+    </div>
+}
+<partial name="_ButtonHelp" model="Model.ButtonHelp()" />

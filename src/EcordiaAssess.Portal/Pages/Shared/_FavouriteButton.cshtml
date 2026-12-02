@@ -1,0 +1,15 @@
+@model (Guid Id, bool On)
+@* Centre staff only. Returns to the same page and card ("buttons keep your place"). *@
+<form method="post" asp-page="/Centre/Favourites" asp-page-handler="Toggle" class="inline">
+    <input type="hidden" name="id" value="@Model.Id" />
+    <input type="hidden" name="on" value="@(Model.On ? "false" : "true")" />
+    <input type="hidden" name="back" value="@(Context.Request.Path + Context.Request.QueryString)" />
+    @if (Model.On)
+    {
+        <button class="btn fav on" type="submit"><span aria-hidden="true">★</span> Remove from favourites</button>
+    }
+    else
+    {
+        <button class="btn fav" type="submit"><span aria-hidden="true">☆</span> Add to favourites</button>
+    }
+</form>

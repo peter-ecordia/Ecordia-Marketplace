@@ -673,3 +673,12 @@ public sealed class JobLockRow
     public string? Holder { get; set; }
     public DateTime UntilUtc { get; set; }
 }
+
+/// <summary>An assessor a centre has marked as a favourite (DB 005). Shared by the centre's team; only the centre sees it.</summary>
+public sealed class CentreFavourite
+{
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public Guid? AddedByAccountId { get; set; }
+    public DateTime AddedUtc { get; set; }
+}

@@ -13,6 +13,7 @@ public sealed class CentreHomeModel(AssessDb db, SettingsService settings, Incen
     public int Completed { get; private set; }
     public int Held { get; private set; }
     public int Spent { get; private set; }
+    public int Favourites { get; private set; }
     public int RespondHours { get; private set; }
     public int ReviewDays { get; private set; }
     public bool Connected { get; private set; }
@@ -31,6 +32,7 @@ public sealed class CentreHomeModel(AssessDb db, SettingsService settings, Incen
         Completed = N(BookingStatus.Completed);
         Held = await Db.Bookings.AsNoTracking().Where(b => BookingStatus.Held.Contains(b.Status)).SumAsync(b => (int?)b.HoldPence, ct) ?? 0;
         var since = DateTime.UtcNow.AddMonths(-12);
+        Favourites = await Db.CentreFavourites.AsNoTracking().CountAsync(f => f.CentreId == Centre.Id, ct);
         Spent = await Db.Bookings.AsNoTracking().Where(b => b.Status == BookingStatus.Completed && b.ClosedUtc >= since).SumAsync(b => (int?)b.CapturedPence, ct) ?? 0;
         NeedYou = await Db.Bookings.AsNoTracking().Where(b => action.Contains(b.Status)).OrderBy(b => b.UpdatedUtc).Take(10).ToListAsync(ct);
         var times = await settings.TimesAsync(ct);

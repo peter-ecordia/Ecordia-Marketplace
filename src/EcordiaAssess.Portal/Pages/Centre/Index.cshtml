@@ -9,6 +9,7 @@
     <a class="card" href="/Centre/Bookings?show=closed"><div class="v">@Model.Completed</div><div class="l">Completed</div></a>
     <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on your card now</div></a>
     <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Spent)</div><div class="l">Spent in the last 12 months</div></a>
+    <a class="card" href="/Centre/Favourites"><div class="v">@Model.Favourites</div><div class="l">Favourite assessors</div></a>
 </div>
 @if (Model.FreeLeft > 0)
 {

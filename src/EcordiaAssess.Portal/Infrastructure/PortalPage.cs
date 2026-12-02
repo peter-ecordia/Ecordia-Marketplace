@@ -126,3 +126,6 @@ public abstract class PlatformPage(AssessDb db) : PortalPage(db)
 {
     protected string By => Session.Email;
 }
+
+/// <summary>One assessor card in search or on the favourites page (Shared/_AssessorCard).</summary>
+public sealed record AssessorCardView(AssessorCard Card, bool Favourite, string? Skill = null, bool Bookable = true, string? Note = null);

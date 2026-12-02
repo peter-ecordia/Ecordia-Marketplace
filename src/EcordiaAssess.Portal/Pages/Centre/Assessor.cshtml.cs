@@ -12,6 +12,7 @@ public sealed class AssessorProfileModel(AssessDb db, CentreService centres) : C
     public bool Bookable { get; private set; }
     public bool ContactShared { get; private set; }
     public bool VerifiedByUs { get; private set; }
+    public bool Favourite { get; private set; }
     public List<Qualification> Qualifications { get; private set; } = [];
     public List<ComplianceDocument> Documents { get; private set; } = [];
     public List<Rating> Comments { get; private set; } = [];
@@ -19,8 +20,9 @@ public sealed class AssessorProfileModel(AssessDb db, CentreService centres) : C
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
         var a = await Db.Assessors.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        // Suspended or never-paid profiles aren't shown, except to a centre that has booked them.
-        if (a is null || (a.Status is Core.AssessorStatus.Unpaid or Core.AssessorStatus.Suspended && !await Db.Bookings.AsNoTracking().AnyAsync(b => b.AssessorId == id, ct))) return NotFound();
+        Favourite = await Db.CentreFavourites.AsNoTracking().AnyAsync(f => f.CentreId == Centre.Id && f.AssessorId == id, ct);
+        // Suspended or never-paid profiles aren't shown, except to a centre that has booked them or kept them as a favourite.
+        if (a is null || (a.Status is Core.AssessorStatus.Unpaid or Core.AssessorStatus.Suspended && !Favourite && !await Db.Bookings.AsNoTracking().AnyAsync(b => b.AssessorId == id, ct))) return NotFound();
         Card = (await centres.CardsAsync([a], ct))[0];
         Email = await Db.Accounts.AsNoTracking().Where(x => x.Id == a.AccountId).Select(x => x.Email).FirstAsync(ct);
         Bookable = a.InSearch(DateTime.UtcNow);

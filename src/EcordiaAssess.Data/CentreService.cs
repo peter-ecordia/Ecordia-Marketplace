@@ -5,7 +5,10 @@ namespace EcordiaAssess.Data;
 
 public sealed record CentreSignUp(string Email, string FirstName, string LastName, string CentreName, string Kind, string? Ukprn, string? Postcode, bool AcceptTerms);
 
-public sealed record SearchFilter(string? Kind, string? Code, string? Text, string? Mode, bool VerifiedOnly, int? MaxHourlyPence, string Sort = "rating");
+/// <summary>FavouritesOf: only that centre's favourites.</summary>
+public sealed record SearchFilter(string? Kind, string? Code, string? Text, string? Mode, bool VerifiedOnly, int? MaxHourlyPence, string Sort = "rating", Guid? FavouritesOf = null);
+
+public sealed record FavouriteView(AssessorCard Card, bool Bookable, string? AddedBy, DateTime AddedUtc);
 
 public sealed record AssessorCard(Assessor Assessor, IReadOnlyList<RegisterEntry> Skills, int Qualifications, int Expired, int Completed, IReadOnlyList<CustomSkill>? Custom = null);
 
@@ -139,14 +142,63 @@ public sealed class CentreService(AssessDb db, Notifier notify)
     }
 
     // -----------------------------------------------------------------------------------------------------------
+    // Favourites (DB 005): the centre's own list, shared by its team
+    // -----------------------------------------------------------------------------------------------------------
+
+    public async Task AddFavouriteAsync(Guid centreId, Guid assessorId, Actor by, CancellationToken ct)
+    {
+        var a = await db.Assessors.AsNoTracking().FirstOrDefaultAsync(x => x.Id == assessorId, ct) ?? throw ApiProblem.NotFound("That assessor");
+        if (await db.CentreFavourites.AnyAsync(f => f.CentreId == centreId && f.AssessorId == assessorId, ct)) return;   // already a favourite
+        db.CentreFavourites.Add(new CentreFavourite { CentreId = centreId, AssessorId = assessorId, AddedByAccountId = by.AccountId, AddedUtc = DateTime.UtcNow });
+        Audit.Add(db, by.Type, by.Name, "assessor.favourite_added", "assessor", assessorId.ToString(), a.DisplayName);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task RemoveFavouriteAsync(Guid centreId, Guid assessorId, Actor by, CancellationToken ct)
+    {
+        var f = await db.CentreFavourites.FirstOrDefaultAsync(x => x.CentreId == centreId && x.AssessorId == assessorId, ct);
+        if (f is null) return;   // already removed (another of the team, or twice)
+        db.CentreFavourites.Remove(f);
+        Audit.Add(db, by.Type, by.Name, "assessor.favourite_removed", "assessor", assessorId.ToString());
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<HashSet<Guid>> FavouriteIdsAsync(Guid centreId, CancellationToken ct) =>
+        (await db.CentreFavourites.AsNoTracking().Where(f => f.CentreId == centreId).Select(f => f.AssessorId).ToListAsync(ct)).ToHashSet();
+
+    /// <summary>
+    /// The centre's favourites, newest first, each with whether they can be booked now (listed and paid up) and who
+    /// added them. Favourites stay on the list while an assessor isn't taking bookings, so nobody has to find them again.
+    /// </summary>
+    public async Task<List<FavouriteView>> FavouritesAsync(Guid centreId, CancellationToken ct)
+    {
+        var favs = await db.CentreFavourites.AsNoTracking().Where(f => f.CentreId == centreId).OrderByDescending(f => f.AddedUtc).ToListAsync(ct);
+        var ids = favs.Select(f => f.AssessorId).ToList();
+        var assessors = await db.Assessors.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync(ct);
+        var bookable = (await Bookable(db.Assessors.AsNoTracking().Where(a => ids.Contains(a.Id))).Select(a => a.Id).ToListAsync(ct)).ToHashSet();
+        var who = favs.Where(f => f.AddedByAccountId != null).Select(f => f.AddedByAccountId!.Value).Distinct().ToList();
+        var names = await db.Accounts.AsNoTracking().Where(x => who.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        var cards = (await CardsAsync(assessors, ct)).ToDictionary(c => c.Assessor.Id);
+        return favs.Where(f => cards.ContainsKey(f.AssessorId)).Select(f => new FavouriteView(cards[f.AssessorId], bookable.Contains(f.AssessorId),
+            f.AddedByAccountId is { } by ? names.GetValueOrDefault(by) : null, f.AddedUtc)).ToList();
+    }
+
+    /// <summary>Assessors centres can find and book now: listed, and paid up or arranged with Ecordia.</summary>
+    private static IQueryable<Assessor> Bookable(IQueryable<Assessor> q)
+    {
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+        return q.Where(a => a.Status == AssessorStatus.Listed && ((a.PaidUntilUtc != null && a.PaidUntilUtc > now) || (a.ArrangedUntil != null && a.ArrangedUntil >= today)));
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
     // Search (spec 5.1, 10 "Search")
     // -----------------------------------------------------------------------------------------------------------
 
     public async Task<List<AssessorCard>> SearchAsync(SearchFilter f, CancellationToken ct, int take = 50)
     {
-        var now = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(now);
-        var q = db.Assessors.AsNoTracking().Where(a => a.Status == AssessorStatus.Listed && ((a.PaidUntilUtc != null && a.PaidUntilUtc > now) || (a.ArrangedUntil != null && a.ArrangedUntil >= today)));
+        var q = Bookable(db.Assessors.AsNoTracking());
+        if (f.FavouritesOf is { } centre) q = q.Where(a => db.CentreFavourites.Any(x => x.CentreId == centre && x.AssessorId == a.Id));
         if (f.Kind is "aim" or "standard" && !string.IsNullOrWhiteSpace(f.Code))
             q = q.Where(a => db.AssessorSkills.Any(s => s.AssessorId == a.Id && s.Kind == f.Kind && s.Code == f.Code));
         if (!string.IsNullOrWhiteSpace(f.Text))
@@ -188,6 +240,9 @@ public sealed class CentreService(AssessDb db, Notifier notify)
     }
 
     /// <summary>Whether the centre may see the assessor's contact details: only once a booking with them is confirmed (spec 9).</summary>
+    public async Task<string> AssessorNameAsync(Guid assessorId, CancellationToken ct) =>
+        await db.Assessors.AsNoTracking().Where(a => a.Id == assessorId).Select(a => a.DisplayName).FirstOrDefaultAsync(ct) ?? throw ApiProblem.NotFound("That assessor");
+
     public Task<bool> ContactSharedAsync(Guid centreId, Guid assessorId, CancellationToken ct) =>
         db.Bookings.AsNoTracking().AnyAsync(b => b.CentreId == centreId && b.AssessorId == assessorId && b.ApprovedUtc != null, ct);
 }

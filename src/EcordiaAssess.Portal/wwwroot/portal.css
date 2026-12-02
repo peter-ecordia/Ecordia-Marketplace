@@ -353,3 +353,9 @@ table.quote tfoot tr.total td { font-size: 1.05rem; border-top: 2px solid var(--
 /* Evidence in a booking: a list, not something to type in. */
 .evidence-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
 .evidence-list li { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--row-hover); }
+
+/* Favourite assessors (DB 005) */
+form.inline { display: inline; margin: 0; }
+.btn.fav.on { border-color: var(--accent); }
+.btn.fav span[aria-hidden] { color: var(--accent); }
+.chip.fav-chip { margin-left: 8px; vertical-align: middle; font-size: 0.8rem; background: var(--accent-soft); color: var(--ink); }
