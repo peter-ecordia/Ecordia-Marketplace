@@ -38,6 +38,12 @@
     <p class="muted small">Ecordia's booking fee is added on top of each quote.</p>
     <h2 style="margin-top:12px">What they assess</h2>
     <div class="tags">@foreach (var s in Model.Card.Skills) { <span class="tag">@s.Title (@s.Code)</span> }</div>
+    @if (Model.Card.Custom is { Count: > 0 } custom)
+    {
+        <h3 style="margin-top:10px">Not on the national register</h3>
+        <ul>@foreach (var c in custom) { <li>@c.Title @if (c.AwardingBody is { } ab) { <span class="muted small">(@ab)</span> } <span class="chip warn">Not on the national register</span></li> }</ul>
+        <p class="small">Check these yourself before booking: they aren't on the national register.</p>
+    }
 </section>
 <section class="panel">
     <h2>Qualifications</h2>

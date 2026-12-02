@@ -111,6 +111,12 @@ public sealed class StripePayments(HttpClient http, IOptions<PaymentOptions> opt
         form.AddRange(Marks("subscription_data[metadata]"));
         if (i.CustomerId is not null) form.Add(new("customer", i.CustomerId)); else form.Add(new("customer_email", i.Email));
         if (i.PromotionCodeId is not null) form.Add(new("discounts[0][promotion_code]", i.PromotionCodeId));
+        if (i.FreeMonths > 0)
+        {
+            // A free period: nothing charged until it ends, the card still collected now (payment_method_collection always).
+            form.Add(new("subscription_data[trial_end]", new DateTimeOffset(DateTime.UtcNow.AddMonths(i.FreeMonths)).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
+            form.Add(new("payment_method_collection", "always"));
+        }
         var s = await SendAsync(HttpMethod.Post, "checkout/sessions", form, ct);
         return new CheckoutStart(Str(s, "id")!, Str(s, "url")!);
     }
@@ -128,18 +134,29 @@ public sealed class StripePayments(HttpClient http, IOptions<PaymentOptions> opt
 
     public async Task<SubscriptionRead> ReadSubscriptionAsync(string subscriptionId, CancellationToken ct)
     {
-        var s = await SendAsync(HttpMethod.Get, $"subscriptions/{subscriptionId}", null, ct);
+        var s = await SendAsync(HttpMethod.Get, $"subscriptions/{subscriptionId}?expand[]=default_payment_method", null, ct);
         string? price = null;
         if (s.TryGetProperty("items", out var items) && items.TryGetProperty("data", out var data) && data.GetArrayLength() > 0)
             price = Id(data[0], "price");
         var meta = s.TryGetProperty("metadata", out var m) ? m : default;
         Guid? assessor = meta.ValueKind == JsonValueKind.Object && Guid.TryParse(Str(meta, "assessor_id"), out var a) ? a : null;
+        string? fingerprint = null;
+        if (s.TryGetProperty("default_payment_method", out var pm) && pm.ValueKind == JsonValueKind.Object && pm.TryGetProperty("card", out var card))
+            fingerprint = Str(card, "fingerprint");
+        var trialEnd = Time(s, "trial_end");
         return new SubscriptionRead(Str(s, "id")!, Str(s, "status")!, s.TryGetProperty("cancel_at_period_end", out var c) && c.GetBoolean(),
-            Time(s, "current_period_end"), price, Id(s, "customer"), assessor);
+            Time(s, "current_period_end"), price, Id(s, "customer"), assessor, trialEnd > DateTime.UtcNow ? trialEnd : null, fingerprint);
     }
 
     public async Task SetCancelAtPeriodEndAsync(string subscriptionId, bool cancel, CancellationToken ct) =>
         await SendAsync(HttpMethod.Post, $"subscriptions/{subscriptionId}", [new("cancel_at_period_end", cancel ? "true" : "false")], ct);
+
+    public async Task SetNextPaymentAsync(string subscriptionId, DateTime untilUtc, CancellationToken ct) =>
+        await SendAsync(HttpMethod.Post, $"subscriptions/{subscriptionId}",
+        [
+            new("trial_end", untilUtc <= DateTime.UtcNow.AddMinutes(1) ? "now" : new DateTimeOffset(untilUtc).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)),
+            new("proration_behavior", "none"),
+        ], ct);
 
     public async Task<IReadOnlyList<InvoiceRead>> ReadInvoicesAsync(string subscriptionId, CancellationToken ct)
     {

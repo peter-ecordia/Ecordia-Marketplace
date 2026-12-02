@@ -1,0 +1,59 @@
+@page
+@model IncentivesModel
+@{ ViewData["Title"] = "Launch incentives"; }
+<h1>Launch incentives</h1>
+<p class="muted">Changes apply to new sign-ups, referrals and centres from the moment they're saved. Anyone already in a free period, owed a reward or offered free bookings keeps what applied when they qualified. Every change is in the <a href="/Platform/Audit?q=setting.changed">audit trail</a> with the old and new values.</p>
+<div class="cards">
+    <div class="card static"><div class="v">@Model.InFreePeriod</div><div class="l">Assessors in a free period</div></div>
+    <div class="card static"><div class="v">@Model.FreePeriodsGiven</div><div class="l">Free periods given</div></div>
+    <div class="card static"><div class="v">@Model.Referrals.Count</div><div class="l">Referrals</div></div>
+    <div class="card static"><div class="v">@Model.Referrals.Count(r => r.Referral.Status == ReferralStatus.Rewarded)</div><div class="l">Rewards given</div></div>
+    <div class="card static"><div class="v">@Model.FreeBookingsUsed</div><div class="l">Free bookings used by centres</div></div>
+</div>
+<section class="panel">
+    <h2>Settings</h2>
+    <form method="post" asp-page-handler="Save">
+        <div class="grid cols-2">
+            <div>
+                <h3>Free period for new assessors</h3>
+                <label class="field"><span>Free period (months, 0 switches it off)</span><input name="freeMonths" type="number" min="0" max="24" value="@Model.S("incentive.free_period_months")" /></label>
+                <label class="field"><span>Reminder before it ends (days)</span><input name="reminderDays" type="number" min="1" max="60" value="@Model.S("incentive.free_period_reminder_days")" /></label>
+                <h3>Referral rewards</h3>
+                <label class="field"><span>Free months per referral, monthly plan</span><input name="rewardMonthly" type="number" min="0" max="24" value="@Model.S("referral.reward_months_month")" /></label>
+                <label class="field"><span>Free months per referral, yearly plan</span><input name="rewardYearly" type="number" min="0" max="24" value="@Model.S("referral.reward_months_year")" /></label>
+                <label class="field"><span>Cap on rewards per assessor per subscription term</span><input name="cap" type="number" min="0" max="100" value="@Model.S("referral.cap")" /><span class="hint">Resets when the subscription renews (every 12 months on a monthly plan).</span></label>
+            </div>
+            <div>
+                <h3>Free bookings for centres</h3>
+                <label class="field"><span>Free bookings per centre (0 switches it off)</span><input name="freeBookings" type="number" min="0" max="100" value="@Model.S("centre.free_bookings")" /></label>
+                <label class="field"><span>Within this many days</span><input name="freeDays" type="number" min="1" max="3650" value="@Model.S("centre.free_bookings_days")" /><span class="hint">From the marketplace launch, or from the day a centre joins if later.</span></label>
+                <label class="field"><span>Marketplace launch date</span><input name="launchDate" type="date" value="@Model.S("marketplace.launch_date")" /></label>
+            </div>
+        </div>
+        <button class="btn primary" type="submit">Save</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Referrals</h2>
+    <details><summary>Add a referral by hand</summary>
+        <form method="post" asp-page-handler="Add">
+            <label class="field"><span>Referrer's email or referral code</span><input name="referrer" /></label>
+            <label class="field"><span>Email the new assessor signed up with</span><input name="referred" type="email" /></label>
+            <button class="btn" type="submit">Add referral</button>
+        </form>
+    </details>
+    <div class="table-wrap" style="margin-top:12px"><table class="data">
+        <thead><tr><th>Referrer</th><th>Referred</th><th>Status</th><th>Reward</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        @foreach (var x in Model.Referrals)
+        {
+            var r = x.Referral;
+            <tr><td>@x.Referrer</td><td>@x.Referred<br /><span class="muted small">@r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")@(r.Manual ? $" · added by {r.AddedBy}" : "")</span></td>
+                <td><span class="chip @(r.Status == ReferralStatus.Rewarded ? "good" : "neutral")">@ReferralStatus.Label(r.Status)</span>@if (r.Note is { } n) { <br /><span class="small muted">@n</span> }</td>
+                <td class="small">@(r.RewardMonths is { } m && r.Status is ReferralStatus.Rewarded or ReferralStatus.Held ? $"{m} months{(r.RewardToUtc is { } to ? $", to {to.ToLocalTime():d MMM yyyy}" : "")}" : "–")</td>
+                <td>@if (r.Status is ReferralStatus.Rewarded or ReferralStatus.Held) { <form method="post" asp-page-handler="Withdraw" class="inline"><input type="hidden" name="id" value="@r.Id" /><button class="btn small danger" type="submit" data-confirm="Withdraw this reward because the first payment was refunded?">Withdraw reward</button></form> }</td></tr>
+        }
+        @if (Model.Referrals.Count == 0) { <tr><td colspan="5">No referrals yet.</td></tr> }
+        </tbody>
+    </table></div>
+</section>

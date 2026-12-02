@@ -78,6 +78,27 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
   Prices and fees; the API has `/dispute`, `/dispute/statements` and `/outcome/accept`, and webhooks
   `booking.outcome_pending`, `booking.disputed`, `dispute.reviewer_assigned` (give the IQA view-only access),
   `dispute.reviewer_removed` and `dispute.decided`.
+- **Launch incentives (Peter's "Assessor Marketplace – Launch Incentives" v1, 2 Dec 2026):**
+  - *Free period for new assessors:* the first months free (a Stripe trial; the card is taken at sign-up, nothing
+    charged), fully listed meanwhile, a reminder before it ends. One per assessor: matched on email, mobile (now asked
+    at sign-up) and the card's fingerprint (a card used before ends the free period at once).
+  - *Referral rewards:* each listed assessor has a link and code (Referrals). When someone who signed up through it
+    makes their first payment after their free period, the referrer gets free months: the next payment moves back
+    (Stripe trial_end), or an invoice payer's arranged listing is extended. Capped per subscription term (resets at
+    renewal; every 12 months on a monthly plan), later ones tracked as over the limit. Self-referrals (same mobile,
+    card or payout account) don't count. A refund or chargeback withdraws an unstarted reward (Stripe webhook, or by
+    hand). A lapsed referrer's reward is held until they resubscribe. Ecordia can add a referral by hand.
+  - *Free bookings for centres:* no booking fee on a centre's first jobs within a time limit from the launch date
+    (or from when the centre joins, if later); the quote says so and how many are left; a refunded or cancelled job
+    gives it back.
+  - *Nightly routines for the registers:* Skills England standards and LARS learning aims (with Ofqual regulation
+    start dates when LARS doesn't hold them), every night and by hand from Platform › Registers, logged with added,
+    changed and withdrawn; a failure keeps the last copy and emails Ecordia. Nothing is removed. Aims are choosable
+    once regulated, or with no regulation date once operating; every standard is choosable. Assessors can add
+    qualifications not on the register, shown as such to centres. The IQA match for disputes also prefers the same
+    sector subject area.
+  - All values on Platform › Launch incentives, each change logged with the old and new values; those who already
+    qualified keep their terms (copied onto their rows).
 - **Revenue (spec 7):** listing subscriptions and the booking fee (higher of a percentage or a minimum, on top of the
   quote, plus VAT).
 - **Data protection (spec 8), keeping work on the platform (spec 9):** contact details hidden until a booking is
@@ -119,13 +140,22 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
     add up to 3 statements. Disputes apply to a fix (made or missed), not to cancellation claims. An assessor who loses
     pays with the card saved with their listing; one paying by invoice has no card, so the fee is recorded as owed.
 
+11. **Launch incentives placeholders** (the spec leaves [X] open): 3 free months, 2 free months per referral on both
+    plans (separate settings, as the spec asks to decide), cap 3, 3 free bookings within 90 days, no launch date set
+    (so each centre's 90 days start when it joins). Open [DECISION]s built as the spec text says: card up front;
+    changes don't affect those who already qualified; a lapsed referrer's reward is held; Ecordia can add a referral
+    by hand. The monthly cap resets every 12 months from the first payment.
+12. **Register feeds:** the addresses and column names are settings (Registers section), set on a development copy
+    to practice feeds at `/dev/registers/*`. The live Skills England, LARS and Ofqual feeds have not been run: check
+    their addresses and field names, then set `Registers:Enabled` on the worker.
+
 ## Not built yet
 
 | What | Why / next step |
 | --- | --- |
 | Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** needs an Ecordia patch using this API. |
 | Practice IQAs | iqa@assess.test and iqa2@assess.test review disputes on a development copy. |
-| Real registers | Import the LARS learning aims and Skills England standards CSVs on Platform › Registers (practice codes only so far). |
+| Real register feeds | Set the Skills England, LARS and Ofqual addresses and columns (Registers section) and run once from Platform › Registers. |
 | Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
 | Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |
 | Monthly statements for assessors' payouts, IR35 wording, final terms | Legal text to write. |

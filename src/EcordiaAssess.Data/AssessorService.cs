@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace EcordiaAssess.Data;
 
-public sealed record AssessorSignUp(string Email, string FirstName, string LastName, string DisplayName, bool AcceptTerms, bool AcceptDpa);
+public sealed record AssessorSignUp(string Email, string FirstName, string LastName, string DisplayName, bool AcceptTerms, bool AcceptDpa, string? Mobile = null, string? ReferralCode = null);
 
 public sealed record ProfileInput(string DisplayName, string? Headline, string? Bio, string? Phone, string? ContactEmail, string? Postcode,
     int? TravelMiles, bool Remote, bool InPerson, int? HourlyPence, int? PerAssessmentPence, int? MileagePence, int? TravelHourPence,
@@ -18,7 +18,7 @@ public sealed record ListingQuote(Price Price, ListingCharge Charge, DiscountCod
 /// Freelance assessors (spec 2, 3, 11 "Assessor compliance"): sign-up, profile, rates, what they can assess,
 /// qualifications and compliance documents, their listing subscription, payouts, and linking their centre accounts.
 /// </summary>
-public sealed class AssessorService(AssessDb db, IPayments payments, Notifier notify, IOptions<SiteOptions> site)
+public sealed class AssessorService(AssessDb db, IPayments payments, Notifier notify, IOptions<SiteOptions> site, IncentiveService incentives)
 {
     private string Portal => site.Value.PortalUrl.TrimEnd('/');
 
@@ -28,6 +28,7 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
         if (string.IsNullOrWhiteSpace(s.FirstName) || string.IsNullOrWhiteSpace(s.LastName)) throw ApiProblem.Invalid("Enter your first and last name.");
         if (!s.AcceptTerms) throw ApiProblem.Invalid("Accept the marketplace terms to sign up.");
         if (!s.AcceptDpa) throw ApiProblem.Invalid("Accept the data processing agreement to sign up: you'll see learners' evidence for the centres you work for.");
+        var mobile = Incentives.NormaliseMobile(s.Mobile) ?? throw ApiProblem.Invalid("Enter your UK mobile number, for example 07700 900123.");
         var account = await db.Accounts.FirstOrDefaultAsync(a => a.Email == email, ct);
         if (account is null)
         {
@@ -42,10 +43,12 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
             Id = Guid.CreateVersion7(), AccountId = account.Id,
             DisplayName = string.IsNullOrWhiteSpace(s.DisplayName) ? $"{account.FirstName} {account.LastName}" : s.DisplayName.Trim(),
             Status = AssessorStatus.Unpaid, TermsAcceptedUtc = DateTime.UtcNow, DpaAcceptedUtc = DateTime.UtcNow, CreatedUtc = DateTime.UtcNow,
+            Mobile = mobile,
         };
         db.Assessors.Add(assessor);
         Audit.Add(db, "assessor", email, "assessor.signed_up", "assessor", assessor.Id.ToString());
         await db.SaveChangesAsync(ct);
+        await incentives.RecordReferralAsync(assessor, account, s.ReferralCode, null, ct);
         return (account, assessor);
     }
 
@@ -81,8 +84,10 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
     public async Task SetSkillsAsync(Assessor a, string kind, IReadOnlyList<string> codes, CancellationToken ct)
     {
         if (kind is not ("aim" or "standard")) throw ApiProblem.Invalid("Choose learning aims or standards.");
-        var known = await db.Register.Where(r => r.Kind == kind && codes.Contains(r.Code)).Select(r => r.Code).ToListAsync(ct);
         var existing = await db.AssessorSkills.Where(s => s.AssessorId == a.Id && s.Kind == kind).ToListAsync(ct);
+        var mine = existing.Select(e => e.Code).ToList();
+        // Only what can be chosen now (launch incentives, spec 5), or what they had chosen already.
+        var known = await db.Register.Where(r => r.Kind == kind && codes.Contains(r.Code)).Where(RegisterQueries.Selectable(DateOnly.FromDateTime(DateTime.UtcNow), mine)).Select(r => r.Code).ToListAsync(ct);
         db.AssessorSkills.RemoveRange(existing.Where(e => !known.Contains(e.Code)));
         foreach (var code in known.Where(c => existing.All(e => e.Code != c)))
             db.AssessorSkills.Add(new AssessorSkill { AssessorId = a.Id, Kind = kind, Code = code });
@@ -125,6 +130,22 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
     {
         if (a.Status is not (AssessorStatus.Listed or AssessorStatus.Paused)) throw ApiProblem.Conflict("You can hide or show your profile once your listing is paid for.");
         a.Status = paused ? AssessorStatus.Paused : AssessorStatus.Listed;
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>A qualification that isn't on the national register: shown as such, and centres check it before booking (spec 5).</summary>
+    public async Task AddCustomSkillAsync(Assessor a, string? title, string? awardingBody, string? level, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(title)) throw ApiProblem.Invalid("Enter the qualification's title.");
+        if (await db.CustomSkills.CountAsync(s => s.AssessorId == a.Id, ct) >= 30) throw ApiProblem.Conflict("You can add up to 30 qualifications that aren't on the register.");
+        db.CustomSkills.Add(new CustomSkill { Id = Guid.CreateVersion7(), AssessorId = a.Id, Title = title.Trim().Length > 300 ? title.Trim()[..300] : title.Trim(), AwardingBody = awardingBody?.Trim(), Level = level?.Trim(), CreatedUtc = DateTime.UtcNow });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task RemoveCustomSkillAsync(Assessor a, Guid id, CancellationToken ct)
+    {
+        var s = await db.CustomSkills.FirstOrDefaultAsync(x => x.Id == id && x.AssessorId == a.Id, ct) ?? throw ApiProblem.NotFound("That qualification");
+        db.CustomSkills.Remove(s);
         await db.SaveChangesAsync(ct);
     }
 
@@ -190,10 +211,13 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
             price.StripePriceId = priceId;
             price.StripePriceAmount = price.AmountPence;
         }
+        var free = await incentives.FreePeriodForAsync(a, account.Email, ct);
         var start = await payments.StartSubscriptionAsync(new SubscriptionCheckout(a.Id, a.StripeCustomerId, account.Email, price.StripePriceId!, item,
             q.Code?.StripePromotionCodeId, $"{Portal}/Assessor/Listing?handler=Paid&session={{CHECKOUT_SESSION_ID}}", $"{Portal}/Assessor/Listing?cancelled=1",
-            $"Renews every {price.Interval} until you stop it. Stop renewing at any time on Your listing."), ct);
-        db.PendingCheckouts.Add(new PendingCheckout { Id = Guid.CreateVersion7(), Kind = "subscription", AssessorId = a.Id, Item = item, DiscountCodeId = q.Code?.Id, StripeSessionId = start.SessionId, CreatedUtc = DateTime.UtcNow });
+            free.Months > 0
+                ? $"Free for {free.Months} month{(free.Months == 1 ? "" : "s")}: nothing is taken today. Then it renews every {price.Interval} until you stop it. Stop renewing at any time on Your listing."
+                : $"Renews every {price.Interval} until you stop it. Stop renewing at any time on Your listing.", free.Months), ct);
+        db.PendingCheckouts.Add(new PendingCheckout { Id = Guid.CreateVersion7(), Kind = "subscription", AssessorId = a.Id, Item = item, DiscountCodeId = q.Code?.Id, FreeMonths = free.Months, StripeSessionId = start.SessionId, CreatedUtc = DateTime.UtcNow });
         await db.SaveChangesAsync(ct);
         return start.Url;
     }
@@ -214,22 +238,27 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
         a.DiscountCodeId = pending.DiscountCodeId;
         if (pending.DiscountCodeId is { } dc)
             db.DiscountUses.Add(new DiscountUse { Id = Guid.CreateVersion7(), DiscountCodeId = dc, AssessorId = a.Id, Item = pending.Item ?? "", OffPence = read.DiscountPence, CreatedUtc = DateTime.UtcNow });
-        await ReadBackAsync(a, ct);
+        var sub = await ReadBackAsync(a, ct);
         if (a.Status is AssessorStatus.Unpaid or AssessorStatus.Ended) a.Status = AssessorStatus.Listed;
         Audit.Add(db, "assessor", a.Id.ToString(), "listing.paid", "assessor", a.Id.ToString(), pending.Item);
         await db.SaveChangesAsync(ct);
+        var account = await db.Accounts.FirstAsync(x => x.Id == a.AccountId, ct);
+        if (sub is not null) await incentives.FreePeriodStartedAsync(a, account, pending.FreeMonths ?? 0, sub, ct);
+        await incentives.ApplyHeldAsync(a, ct);
         await notify.ToAssessorAccountAsync(a.Id, "You're listed on Ecordia Assess",
-            "<p>Thanks for paying. You now appear to centres searching for assessors, marked <strong>Unverified</strong> until the first centre checks your credentials.</p><p>Your listing renews automatically until you stop it. You can stop renewing at any time on Your listing.</p>",
+            (a.TrialEndsUtc is { } te ? $"<p>Your free period runs until {te:d MMMM yyyy}; nothing has been taken. We'll remind you before it ends.</p>" : "<p>Thanks for paying.</p>")
+            + "<p>You now appear to centres searching for assessors, marked <strong>Unverified</strong> until the first centre checks your credentials.</p><p>Your listing renews automatically until you stop it. You can stop renewing at any time on Your listing. Share your referral link (Referrals) to earn free months.</p>",
             "/Assessor/Listing", "Your listing", ct);
         await notify.ToEcordiaAsync($"New assessor listed: {a.DisplayName}", $"<p>{EmailHtml.E(a.DisplayName)} paid for a listing ({EmailHtml.E(pending.Item)}).</p>", "/Platform/Assessors", ct);
         return true;
     }
 
     /// <summary>Reads the subscription and its payments back from Stripe (what was paid, codes, renewals, failures, endings).</summary>
-    public async Task ReadBackAsync(Assessor a, CancellationToken ct)
+    public async Task<SubscriptionRead?> ReadBackAsync(Assessor a, CancellationToken ct)
     {
-        if (a.SubscriptionId is null) return;
+        if (a.SubscriptionId is null) return null;
         var sub = await payments.ReadSubscriptionAsync(a.SubscriptionId, ct);
+        a.CardFingerprint = sub.CardFingerprint ?? a.CardFingerprint;
         a.SubscriptionStatus = sub.Status;
         a.CancelAtPeriodEnd = sub.CancelAtPeriodEnd;
         a.PaidUntilUtc = sub.Status is "active" or "trialing" or "past_due" ? sub.PeriodEndUtc : a.PaidUntilUtc;
@@ -245,6 +274,20 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
                 DiscountPence = inv.DiscountPence, VatPence = inv.TaxPence, TotalPence = inv.TotalPence, Status = status, InvoiceUrl = inv.Url, CreatedUtc = inv.CreatedUtc,
             });
         }
+        // Real payments (not the £0 start of a free period): the first earns the referrer their reward; each one starts
+        // a new subscription term, which resets the cap on referral rewards.
+        var paid = (await payments.ReadInvoicesAsync(a.SubscriptionId, ct)).Where(i => i.Status == "paid" && i.TotalPence > 0).OrderBy(i => i.CreatedUtc).ToList();
+        if (paid.Count > 0)
+        {
+            a.TermStartUtc = paid[^1].CreatedUtc;
+            if (a.FirstPaidUtc is null)
+            {
+                a.FirstPaidUtc = paid[0].CreatedUtc;
+                await db.SaveChangesAsync(ct);
+                await incentives.FirstPaymentAsync(a.Id, paid[0].Id, ct);
+            }
+        }
+        return sub;
     }
 
     public async Task SetRenewingAsync(Assessor a, bool renew, CancellationToken ct)

@@ -65,4 +65,15 @@ async function api(method, url, body, { centre = CENTRE, key = KEY } = {}) {
 
 const run = () => Date.now().toString(36);
 
-module.exports = { PORTAL, API, people, signIn, newEmail, emailsTo, api, run, KEY, CENTRE };
+/** Waits until an email with this subject reaches the address (any time, not only the latest). */
+async function waitForSubject(email, subject, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    for (const f of emailsTo(email))
+      if ((/Subject: (.*) -->/.exec(fs.readFileSync(path.join(EMAILS, f), "utf8"))?.[1] ?? "") === subject) return true;
+    await new Promise(r => setTimeout(r, 250));
+  }
+  throw new Error(`No "${subject}" email to ${email}`);
+}
+
+module.exports = { PORTAL, API, people, signIn, newEmail, emailsTo, api, run, KEY, CENTRE, waitForSubject };

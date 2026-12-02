@@ -7,7 +7,7 @@ public sealed record CentreSignUp(string Email, string FirstName, string LastNam
 
 public sealed record SearchFilter(string? Kind, string? Code, string? Text, string? Mode, bool VerifiedOnly, int? MaxHourlyPence, string Sort = "rating");
 
-public sealed record AssessorCard(Assessor Assessor, IReadOnlyList<RegisterEntry> Skills, int Qualifications, int Expired, int Completed);
+public sealed record AssessorCard(Assessor Assessor, IReadOnlyList<RegisterEntry> Skills, int Qualifications, int Expired, int Completed, IReadOnlyList<CustomSkill>? Custom = null);
 
 /// <summary>
 /// Centres (spec 4, 5 and 10): sign-up, their team, partner connections, verifying assessors, reporting problems.
@@ -153,7 +153,8 @@ public sealed class CentreService(AssessDb db, Notifier notify)
         {
             var t = f.Text.Trim();
             q = q.Where(a => a.DisplayName.Contains(t) || (a.Headline != null && a.Headline.Contains(t)) || (a.Bio != null && a.Bio.Contains(t))
-                || db.AssessorSkills.Any(s => s.AssessorId == a.Id && db.Register.Any(r => r.Kind == s.Kind && r.Code == s.Code && (r.Title.Contains(t) || r.Code == t))));
+                || db.AssessorSkills.Any(s => s.AssessorId == a.Id && db.Register.Any(r => r.Kind == s.Kind && r.Code == s.Code && (r.Title.Contains(t) || r.Code == t)))
+                || db.CustomSkills.Any(s => s.AssessorId == a.Id && s.Title.Contains(t)));
         }
         if (f.Mode == "remote") q = q.Where(a => a.Remote);
         if (f.Mode == "in_person") q = q.Where(a => a.InPerson);
@@ -181,8 +182,9 @@ public sealed class CentreService(AssessDb db, Notifier notify)
         Dictionary<Guid, int> done;
         using (DbScope.Use(DbScope.ForPlatform()))
             done = await db.Bookings.AsNoTracking().Where(b => ids.Contains(b.AssessorId) && b.Status == BookingStatus.Completed).GroupBy(b => b.AssessorId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
+        var custom = await db.CustomSkills.AsNoTracking().Where(s => ids.Contains(s.AssessorId)).OrderBy(s => s.Title).ToListAsync(ct);
         return list.Select(a => new AssessorCard(a, skills.Where(s => s.AssessorId == a.Id).Select(s => s.r).ToList(),
-            quals.GetValueOrDefault(a.Id), expired.GetValueOrDefault(a.Id), done.GetValueOrDefault(a.Id))).ToList();
+            quals.GetValueOrDefault(a.Id), expired.GetValueOrDefault(a.Id), done.GetValueOrDefault(a.Id), custom.Where(s => s.AssessorId == a.Id).ToList())).ToList();
     }
 
     /// <summary>Whether the centre may see the assessor's contact details: only once a booking with them is confirmed (spec 9).</summary>

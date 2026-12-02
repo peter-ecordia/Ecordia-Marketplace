@@ -2,14 +2,35 @@
 @model RegistersModel
 @{ ViewData["Title"] = "Registers"; }
 <h1>Learning aims and standards</h1>
-<p class="muted">Assessors choose from these, and centres search by them. Import the national registers as CSV: one row per item, <code>code,title,level</code>. Rows missing from a new import are marked retired, never deleted, because assessors may have chosen them.</p>
+<p class="muted">Assessors choose from these, and centres search by them. Import the national registers as CSV: one row per item, <code>code,title,level</code>. Rows missing from a new import are counted as withdrawn but stay choosable: nothing is ever removed.</p>
 <div class="cards">
     <div class="card static"><div class="v">@Model.Standards</div><div class="l">Apprenticeship standards</div></div>
     <div class="card static"><div class="v">@Model.Aims</div><div class="l">Learning aims</div></div>
-    <div class="card static"><div class="v">@Model.Retired</div><div class="l">Retired</div></div>
+    <div class="card static"><div class="v">@Model.Retired</div><div class="l">Withdrawn from a feed (still choosable)</div></div>
 </div>
 <section class="panel">
-    <h2>Import</h2>
+    <h2>Nightly updates</h2>
+    <p class="muted small">Standards come from Skills England and learning aims from LARS (with Ofqual regulation start dates when LARS doesn't hold them), every night. Nothing is ever removed: entries missing from a feed are counted as withdrawn but stay choosable. A failed run keeps the last good copy and emails Ecordia.</p>
+    <p class="small">@(Model.Enabled ? "The nightly routines are on." : "The nightly routines are off on this copy (Registers:Enabled).") Feeds: standards @(Model.StandardsUrl ?? "not set"); learning aims @(Model.LarsUrl ?? "not set"); Ofqual @(Model.OfqualUrl ?? "not set").</p>
+    <div class="actions">
+        <form method="post" asp-page-handler="Run" class="inline"><input type="hidden" name="kind" value="standard" /><button class="btn" type="submit">Update standards now</button></form>
+        <form method="post" asp-page-handler="Run" class="inline"><input type="hidden" name="kind" value="aim" /><button class="btn" type="submit">Update learning aims now</button></form>
+    </div>
+    <div class="table-wrap" style="margin-top:12px"><table class="data">
+        <thead><tr><th>Started</th><th>List</th><th>Result</th><th class="num">Added</th><th class="num">Changed</th><th class="num">Withdrawn</th><th>Run by</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Runs)
+        {
+            <tr><td>@r.StartedUtc.ToLocalTime().ToString("d MMM yyyy HH:mm")</td><td>@(r.Kind == "standard" ? "Standards" : "Learning aims")</td>
+                <td><span class="chip @(r.Status == "ok" ? "good" : r.Status == "failed" ? "warn" : "info")">@(r.Status == "ok" ? "Done" : r.Status == "failed" ? "Failed" : "Running")</span>@if (r.Error is { } e) { <br /><span class="small">@e</span> }</td>
+                <td class="num">@r.Added</td><td class="num">@r.Changed</td><td class="num">@r.Withdrawn</td><td class="small">@r.RunBy</td></tr>
+        }
+        @if (Model.Runs.Count == 0) { <tr><td colspan="7">No runs yet.</td></tr> }
+        </tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Import by hand</h2>
     <form method="post" enctype="multipart/form-data">
         <label class="field"><span>Register</span><select name="kind"><option value="standard">Apprenticeship standards (Skills England)</option><option value="aim">Learning aims (LARS)</option></select></label>
         <label class="field"><span>CSV file</span><input type="file" name="file" accept=".csv,text/csv" /></label>

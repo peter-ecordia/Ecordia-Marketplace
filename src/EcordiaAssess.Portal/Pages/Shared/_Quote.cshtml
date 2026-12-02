@@ -19,8 +19,15 @@
         <tr><td colspan="3">Before VAT</td><td class="num">@Money.Format(Model.SubtotalPence)</td>@if (claimed) { <td></td> }</tr>
         <tr><td colspan="3">@(Model.VatRate > 0 ? $"VAT at {Model.VatRate * 100:0}% (assessor's VAT number {Model.VatNumber})" : "VAT (the assessor isn't VAT-registered)")</td><td class="num">@Money.Format(Model.VatPence)</td>@if (claimed) { <td></td> }</tr>
         <tr><td colspan="3">To the assessor</td><td class="num">@Money.Format(Model.TotalPence)</td>@if (claimed) { <td></td> }</tr>
-        <tr><td colspan="3">Ecordia booking fee (@Model.FeePercent.ToString("0.##")% or @Money.Format(Model.FeeMinimumPence), whichever is higher)</td><td class="num">@Money.Format(Model.FeePence)</td>@if (claimed) { <td></td> }</tr>
-        <tr><td colspan="3">VAT at 20% on the booking fee</td><td class="num">@Money.Format(Model.FeeVatPence)</td>@if (claimed) { <td></td> }</tr>
+        @if (Model.FeeWaived)
+        {
+            <tr><td colspan="3">Ecordia booking fee: <strong>waived</strong> (one of the centre's free bookings)</td><td class="num">@Money.Format(0)</td>@if (claimed) { <td></td> }</tr>
+        }
+        else
+        {
+            <tr><td colspan="3">Ecordia booking fee (@Model.FeePercent.ToString("0.##")% or @Money.Format(Model.FeeMinimumPence), whichever is higher)</td><td class="num">@Money.Format(Model.FeePence)</td>@if (claimed) { <td></td> }</tr>
+            <tr><td colspan="3">VAT at 20% on the booking fee</td><td class="num">@Money.Format(Model.FeeVatPence)</td>@if (claimed) { <td></td> }</tr>
+        }
         <tr class="total"><td colspan="3">Held on the card when approved, including VAT</td><td class="num">@Money.Format(Model.HoldPence)</td>@if (claimed) { <td></td> }</tr>
     </tfoot>
 </table>

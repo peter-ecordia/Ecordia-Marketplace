@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EcordiaAssess.Portal.Pages.Assessor;
 
 /// <summary>The listing subscription (spec 2, 7): monthly or yearly, discount codes, VAT shown, renewal care, read-back.</summary>
-public sealed class ListingModel(AssessDb db, AssessorService assessors) : AssessorPage(db)
+public sealed class ListingModel(AssessDb db, AssessorService assessors, IncentiveService incentives, SettingsService settings) : AssessorPage(db)
 {
     public List<Price> Prices { get; private set; } = [];
     public Price? CurrentPrice { get; private set; }
@@ -16,6 +16,8 @@ public sealed class ListingModel(AssessDb db, AssessorService assessors) : Asses
     public string? CodeTyped { get; private set; }
     public bool Cancelled { get; private set; }
     public List<SubscriptionPayment> Payments { get; private set; } = [];
+    public FreePeriodOffer Free { get; private set; } = new(0, null);
+    public int TrialReminderDays { get; private set; }
 
     public async Task OnGetAsync(string? item, string? code, bool cancelled, CancellationToken ct)
     {
@@ -30,6 +32,8 @@ public sealed class ListingModel(AssessDb db, AssessorService assessors) : Asses
             try { Quote = await assessors.QuoteListingAsync(item, code, ct); }
             catch (ApiProblem p) { FlashError = p.Detail; }
         }
+        Free = await incentives.FreePeriodForAsync(Assessor, Account.Email, ct);
+        TrialReminderDays = await settings.IntAsync(SettingsService.FreePeriodReminderDays, 7, ct);
         Payments = await Db.SubscriptionPayments.AsNoTracking().Where(p => p.AssessorId == Assessor.Id).OrderByDescending(p => p.CreatedUtc).ToListAsync(ct);
     }
 
@@ -41,7 +45,9 @@ public sealed class ListingModel(AssessDb db, AssessorService assessors) : Asses
     {
         using var _ = DbScope.Use(DbScope.ForPlatform());
         var ok = await assessors.ConfirmListingAsync(session, ct);
-        return ok ? Done("Paid. You're listed and centres can find you now.", "/Assessor", "See your dashboard")
+        return ok ? Done(Assessor.TrialEndsUtc is { } te && te > DateTime.UtcNow
+                ? $"You're listed and centres can find you now. Your free period runs until {te.ToLocalTime():d MMMM yyyy}; nothing has been taken."
+                : "Paid. You're listed and centres can find you now.", "/Assessor", "See your dashboard")
                   : Failed("We haven't heard from the card payment yet. Refresh this page in a minute.");
     }
 

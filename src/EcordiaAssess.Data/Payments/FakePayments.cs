@@ -44,6 +44,7 @@ public sealed class FakePayments(IOptions<PaymentOptions> options, IOptions<Site
         public string? SubscriptionId { get; set; }
         public string? PaymentIntentId { get; set; }
         public int? DiscountPence { get; set; }
+        public int FreeMonths { get; set; }
     }
 
     public sealed class Sub
@@ -56,6 +57,9 @@ public sealed class FakePayments(IOptions<PaymentOptions> options, IOptions<Site
         public DateTime PeriodEndUtc { get; set; }
         public Guid AssessorId { get; set; }
         public List<InvoiceRead> Invoices { get; set; } = [];
+        public string? Fingerprint { get; set; }
+        public string Interval { get; set; } = "year";
+        public int AmountPence { get; set; }
     }
 
     public sealed class Intent
@@ -129,13 +133,13 @@ public sealed class FakePayments(IOptions<PaymentOptions> options, IOptions<Site
                 Id = id, Mode = "subscription", Reference = $"{StripeMarks.ReferencePrefix}sub-{i.AssessorId}",
                 CustomerId = i.CustomerId ?? NewId(s, "cus"), PriceId = i.PriceId, PromotionCodeId = i.PromotionCodeId,
                 AmountPence = s.Prices.TryGetValue(i.PriceId, out var p) ? p.AmountPence : 0,
-                Description = i.SubmitMessage, SuccessUrl = i.SuccessUrl, CancelUrl = i.CancelUrl,
+                Description = i.SubmitMessage, SuccessUrl = i.SuccessUrl, CancelUrl = i.CancelUrl, FreeMonths = i.FreeMonths,
             };
             return new CheckoutStart(id, $"{Portal}/dev/stripe/checkout?session={id}");
         }, ct);
 
-    /// <summary>The simulated checkout page's Pay button.</summary>
-    public Task<string> CompleteAsync(string sessionId, bool decline, CancellationToken ct) =>
+    /// <summary>The simulated checkout page's Pay button. <paramref name="fingerprint"/>: the test card used (null: a new card).</summary>
+    public Task<string> CompleteAsync(string sessionId, bool decline, CancellationToken ct, string? fingerprint = null) =>
         WithStateAsync(s =>
         {
             var x = s.Sessions[sessionId];
@@ -153,12 +157,14 @@ public sealed class FakePayments(IOptions<PaymentOptions> options, IOptions<Site
                     x.DiscountPence = off;
                     var vat = Core.Money.VatOn(before - off, Core.Money.VatRate);
                     var subId = NewId(s, "sub");
+                    var trial = x.FreeMonths > 0;
                     s.Subscriptions[subId] = new Sub
                     {
-                        Id = subId, CustomerId = x.CustomerId!, PriceId = x.PriceId!,
+                        Id = subId, CustomerId = x.CustomerId!, PriceId = x.PriceId!, Status = trial ? "trialing" : "active",
                         AssessorId = Guid.Parse(x.Reference[(StripeMarks.ReferencePrefix.Length + 4)..]),
-                        PeriodEndUtc = price?.Interval == "month" ? DateTime.UtcNow.AddMonths(1) : DateTime.UtcNow.AddYears(1),
-                        Invoices = [new InvoiceRead(NewId(s, "in"), "paid", before, off, vat, before - off + vat, null, DateTime.UtcNow)],
+                        PeriodEndUtc = trial ? DateTime.UtcNow.AddMonths(x.FreeMonths) : price?.Interval == "month" ? DateTime.UtcNow.AddMonths(1) : DateTime.UtcNow.AddYears(1),
+                        Invoices = [trial ? new InvoiceRead(NewId(s, "in"), "paid", 0, 0, 0, 0, null, DateTime.UtcNow) : new InvoiceRead(NewId(s, "in"), "paid", before, off, vat, before - off + vat, null, DateTime.UtcNow)],
+                        Fingerprint = fingerprint ?? "fp_" + Guid.NewGuid().ToString("N")[..12], Interval = price?.Interval ?? "year", AmountPence = before,
                     };
                     x.SubscriptionId = subId;
                 }
@@ -182,11 +188,31 @@ public sealed class FakePayments(IOptions<PaymentOptions> options, IOptions<Site
                 x.Complete && x.Mode == "payment" ? "pm_fake_card" : null, x.DiscountPence);
         }, ct);
 
+    /// <summary>Like Stripe, renews when the paid (or free) time runs out: a free period ends with the first real payment.</summary>
     public Task<SubscriptionRead> ReadSubscriptionAsync(string subscriptionId, CancellationToken ct) =>
         WithStateAsync(s =>
         {
             var x = s.Subscriptions.GetValueOrDefault(subscriptionId) ?? throw new PaymentException("No such subscription.");
-            return new SubscriptionRead(x.Id, x.Status, x.CancelAtPeriodEnd, x.PeriodEndUtc, x.PriceId, x.CustomerId, x.AssessorId);
+            var guard = 0;
+            while (x.Status is "active" or "trialing" && x.PeriodEndUtc <= DateTime.UtcNow && guard++ < 50)
+            {
+                if (x.CancelAtPeriodEnd) { x.Status = "canceled"; break; }
+                var vat = Core.Money.VatOn(x.AmountPence, Core.Money.VatRate);
+                x.Invoices.Add(new InvoiceRead(NewId(s, "in"), "paid", x.AmountPence, 0, vat, x.AmountPence + vat, null, x.PeriodEndUtc));
+                x.Status = "active";
+                x.PeriodEndUtc = x.Interval == "month" ? x.PeriodEndUtc.AddMonths(1) : x.PeriodEndUtc.AddYears(1);
+            }
+            return new SubscriptionRead(x.Id, x.Status, x.CancelAtPeriodEnd, x.PeriodEndUtc, x.PriceId, x.CustomerId, x.AssessorId,
+                x.Status == "trialing" ? x.PeriodEndUtc : null, x.Fingerprint);
+        }, ct);
+
+    public Task SetNextPaymentAsync(string subscriptionId, DateTime untilUtc, CancellationToken ct) =>
+        WithStateAsync(s =>
+        {
+            var x = s.Subscriptions[subscriptionId];
+            x.PeriodEndUtc = untilUtc;
+            if (untilUtc > DateTime.UtcNow) x.Status = "trialing";   // Stripe shows free time as a trial
+            return 0;
         }, ct);
 
     public Task SetCancelAtPeriodEndAsync(string subscriptionId, bool cancel, CancellationToken ct) =>

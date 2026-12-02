@@ -85,7 +85,7 @@ test('5.5 Registers import from CSV; codes missing from a new file are retired, 
   await page.getByLabel('Register').selectOption('aim');
   await page.getByLabel('Or paste rows').fill('P0000001,Certificate in Health and Social Care (practice),2\nP0000002,Diploma in Care (practice),3\nP0000003,Award in Education and Training (practice),3\nP0000004,Certificate in Assessing Vocational Achievement (practice),3\nP0000099,"Award in Testing, with a comma (practice)",1');
   await page.getByRole('button', { name: 'Import' }).click();
-  await expect(page.getByText(/Imported: \d+ added, \d+ updated, 0 retired/)).toBeVisible();
+  await expect(page.getByText(/Imported: \d+ added, \d+ updated, \d+ retired/)).toBeVisible();
 });
 
 test('5.6 Every platform action is in the audit trail', async ({ page }) => {

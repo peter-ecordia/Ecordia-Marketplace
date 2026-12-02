@@ -27,3 +27,18 @@
     <p class="small muted">Showing up to 200. You've chosen @Model.Chosen.Count @(Model.Kind == "aim" ? "learning aims" : "standards").</p>
     <button class="btn primary" type="submit">Save</button>
 </form>
+
+<section class="panel" style="margin-top:16px">
+    <h2>Qualifications not on the national register</h2>
+    <p class="muted small">If something you assess isn't in the lists above, add it here. It shows on your profile as <strong>not on the national register</strong>, and each centre checks it before booking. Ecordia doesn't ask awarding bodies to add it.</p>
+    @if (Model.Custom.Count > 0)
+    {
+        <ul>@foreach (var c in Model.Custom) { <li>@c.Title @if (c.AwardingBody is { } ab) { <span class="muted small">(@ab@(c.Level is { } lv ? $", level {lv}" : ""))</span> } <form method="post" asp-page-handler="RemoveCustom" class="inline"><input type="hidden" name="id" value="@c.Id" /><button class="btn small danger" type="submit">Remove<span class="sr-only"> @c.Title</span></button></form></li> }</ul>
+    }
+    <form method="post" asp-page-handler="AddCustom">
+        <label class="field"><span>Title</span><input name="title" maxlength="300" /></label>
+        <label class="field"><span>Awarding body (optional)</span><input name="awardingBody" maxlength="200" /></label>
+        <label class="field"><span>Level (optional)</span><input name="level" maxlength="10" /></label>
+        <button class="btn" type="submit">Add</button>
+    </form>
+</section>

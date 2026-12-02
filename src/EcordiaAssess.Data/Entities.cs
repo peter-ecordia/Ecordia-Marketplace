@@ -56,6 +56,9 @@ public sealed class Centre
     public string? Postcode { get; set; }
     public string? StripeCustomerId { get; set; }
     public string? PaymentMethodId { get; set; }
+    /// <summary>database/004: the free bookings offered (copied on its first quote) and when the offer ends.</summary>
+    public int? FreeBookings { get; set; }
+    public DateTime? FreeBookingsUntil { get; set; }
     public DateTime? MarketplaceTermsAcceptedUtc { get; set; }
     public DateTime? SuspendedUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
@@ -138,6 +141,15 @@ public sealed class Assessor
     public int RatingTotal { get; set; }
     /// <summary>database/003: an IQA who has opted in to reviewing disputes.</summary>
     public bool ReviewsDisputes { get; set; }
+    /// <summary>database/004: launch incentives.</summary>
+    public string? Mobile { get; set; }
+    public string? ReferralCode { get; set; }
+    public int? FreePeriodMonths { get; set; }
+    public DateTime? TrialEndsUtc { get; set; }
+    public DateTime? TrialReminderSentUtc { get; set; }
+    public string? CardFingerprint { get; set; }
+    public DateTime? TermStartUtc { get; set; }
+    public DateTime? FirstPaidUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
 
     public bool VatRegistered => !string.IsNullOrWhiteSpace(VatNumber);
@@ -189,7 +201,18 @@ public sealed class RegisterEntry
     public string Code { get; set; } = "";
     public string Title { get; set; } = "";
     public string? Level { get; set; }
+    /// <summary>Missing from the latest feed. Still selectable: nothing is removed from the lists.</summary>
     public bool Retired { get; set; }
+    public string? Version { get; set; }
+    public string? Status { get; set; }
+    public string? AwardingBody { get; set; }
+    public string? SectorSubjectArea { get; set; }
+    public string? QualificationNumber { get; set; }
+    public DateOnly? OperationalStartDate { get; set; }
+    public DateOnly? RegulationStartDate { get; set; }
+    public DateTime? UpdatedUtc { get; set; }
+
+    public bool Selectable(DateOnly today) => Core.RegisterRules.Selectable(Kind, RegulationStartDate, OperationalStartDate, today);
 }
 
 public sealed class AssessorSkill
@@ -310,6 +333,7 @@ public sealed class PendingCheckout
     public Guid? BookingId { get; set; }
     public string? Item { get; set; }
     public Guid? DiscountCodeId { get; set; }
+    public int? FreeMonths { get; set; }
     public string? StripeSessionId { get; set; }
     public DateTime? CompletedUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
@@ -405,6 +429,8 @@ public sealed class Quote
     public int HoldPence { get; set; }
     public decimal FeePercent { get; set; }
     public int FeeMinimumPence { get; set; }
+    /// <summary>database/004: no booking fee (one of the centre's free bookings).</summary>
+    public bool FeeWaived { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime? DecidedUtc { get; set; }
     public List<QuoteLine> Lines { get; set; } = [];
@@ -583,6 +609,61 @@ public sealed class DisputeInvite
     public string? DeclineReason { get; set; }
     public DateTime RespondByUtc { get; set; }
     public DateTime? DecideByUtc { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class FreePeriodClaim
+{
+    public Guid Id { get; set; }
+    public Guid AssessorId { get; set; }
+    public string Email { get; set; } = "";
+    public string? Mobile { get; set; }
+    public string? CardFingerprint { get; set; }
+    public int Months { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class Referral
+{
+    public Guid Id { get; set; }
+    public Guid ReferrerId { get; set; }
+    public Guid ReferredId { get; set; }
+    public string Code { get; set; } = "";
+    public string Status { get; set; } = Core.ReferralStatus.SignedUp;
+    public bool Manual { get; set; }
+    public string? AddedBy { get; set; }
+    public int? RewardMonths { get; set; }
+    public DateTime? EarnedUtc { get; set; }
+    public DateTime? RewardAppliedUtc { get; set; }
+    public DateTime? RewardFromUtc { get; set; }
+    public DateTime? RewardToUtc { get; set; }
+    public string? FirstInvoiceId { get; set; }
+    public string? Note { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public DateTime UpdatedUtc { get; set; }
+}
+
+public sealed class RegisterSync
+{
+    public Guid Id { get; set; }
+    public string Kind { get; set; } = "";
+    public DateTime StartedUtc { get; set; }
+    public DateTime? FinishedUtc { get; set; }
+    public string Status { get; set; } = "running";
+    public int Added { get; set; }
+    public int Changed { get; set; }
+    public int Withdrawn { get; set; }
+    public string? Error { get; set; }
+    public string RunBy { get; set; } = "";
+}
+
+public sealed class CustomSkill
+{
+    public Guid Id { get; set; }
+    public Guid AssessorId { get; set; }
+    public string Title { get; set; } = "";
+    public string? AwardingBody { get; set; }
+    public string? Level { get; set; }
     public DateTime CreatedUtc { get; set; }
 }
 

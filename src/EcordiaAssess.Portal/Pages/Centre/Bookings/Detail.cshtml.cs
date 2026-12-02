@@ -9,11 +9,13 @@ namespace EcordiaAssess.Portal.Pages.Centre.Bookings;
 /// One booking, from the centre's side. Approving and paying (and quote changes and cancelling, which move money) are
 /// for the centre's admins; bookers request, add guidance, review the work and rate.
 /// </summary>
-public sealed class CentreBookingModel(AssessDb db, BookingService bookings, DisputeService disputes) : CentrePage(db)
+public sealed class CentreBookingModel(AssessDb db, BookingService bookings, DisputeService disputes, IncentiveService incentives) : CentrePage(db)
 {
     public BookingView View { get; private set; } = null!;
     public Booking B => View.Booking;
     public bool PaymentCancelled { get; private set; }
+    /// <summary>Free bookings left, not counting this one (launch incentives, spec 4).</summary>
+    public int FreeBookingsLeft { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id, string? payment, CancellationToken ct)
     {
@@ -21,6 +23,7 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings, Dis
         if (view is null) return NotFound();
         View = view;
         PaymentCancelled = payment == "cancelled";
+        FreeBookingsLeft = (await incentives.FreeBookingsAsync(Centre.Id, id, ct)).Left;
         return Page();
     }
 

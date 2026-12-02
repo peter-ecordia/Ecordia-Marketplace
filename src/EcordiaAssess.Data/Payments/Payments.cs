@@ -36,11 +36,14 @@ public sealed record CheckoutStart(string SessionId, string Url);
 public sealed record CheckoutRead(string Id, bool Complete, string? Reference, string? CustomerId, string? SubscriptionId,
     string? PaymentIntentId, string? PaymentMethodId, int? DiscountPence);
 
+/// <param name="FreeMonths">A free period before the first payment (a Stripe trial; the card is still taken now). 0: none.</param>
 public sealed record SubscriptionCheckout(Guid AssessorId, string? CustomerId, string Email, string PriceId, string Item,
-    string? PromotionCodeId, string SuccessUrl, string CancelUrl, string SubmitMessage);
+    string? PromotionCodeId, string SuccessUrl, string CancelUrl, string SubmitMessage, int FreeMonths = 0);
 
+/// <param name="TrialEndUtc">When the free period (or free months from referrals) ends, if it hasn't.</param>
+/// <param name="CardFingerprint">The card's fingerprint, to spot the same card on another sign-up.</param>
 public sealed record SubscriptionRead(string Id, string Status, bool CancelAtPeriodEnd, DateTime? PeriodEndUtc, string? PriceId,
-    string? CustomerId, Guid? AssessorId);
+    string? CustomerId, Guid? AssessorId, DateTime? TrialEndUtc = null, string? CardFingerprint = null);
 
 public sealed record InvoiceRead(string Id, string Status, int SubtotalPence, int DiscountPence, int TaxPence, int TotalPence,
     string? Url, DateTime CreatedUtc);
@@ -79,6 +82,8 @@ public interface IPayments
     Task<CheckoutRead> ReadCheckoutAsync(string sessionId, CancellationToken ct);
     Task<SubscriptionRead> ReadSubscriptionAsync(string subscriptionId, CancellationToken ct);
     Task SetCancelAtPeriodEndAsync(string subscriptionId, bool cancel, CancellationToken ct);
+    /// <summary>Moves the next payment to <paramref name="untilUtc"/> with nothing charged meanwhile (free months; a time in the past ends a free period now).</summary>
+    Task SetNextPaymentAsync(string subscriptionId, DateTime untilUtc, CancellationToken ct);
     Task<IReadOnlyList<InvoiceRead>> ReadInvoicesAsync(string subscriptionId, CancellationToken ct);
     Task<string> CardAndInvoicesUrlAsync(string customerId, string returnUrl, CancellationToken ct);
 

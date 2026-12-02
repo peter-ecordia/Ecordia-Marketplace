@@ -131,6 +131,7 @@ public static class DevSeeder
     public static async Task AddReviewersAsync(AssessDb db, CancellationToken ct = default)
     {
         using var _ = DbScope.Use(DbScope.ForPlatform());
+        await LaunchIncentivesAsync(db, ct);
         if (await db.Accounts.AnyAsync(a => a.Email == "iqa@assess.test", ct)) return;
         var now = DateTime.UtcNow;
         var today = DateOnly.FromDateTime(now);
@@ -154,6 +155,27 @@ public static class DevSeeder
         // The practice assessors get a card on file (simulated), so a review fee can be taken from them if they lose.
         foreach (var x in await db.Assessors.Where(x => x.StripeCustomerId == null && x.ArrangedNote == "Practice data").ToListAsync(ct))
             x.StripeCustomerId = "cus_practice_" + x.Id.ToString("N")[..8];
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Launch incentives practice data (2 Dec 2026): the practice centre counts as having used its free bookings, so the
+    /// older scripts' amounts include the booking fee (Script 9 tries free bookings with a new centre); the practice
+    /// assessors get mobiles; and the test card "fp_repeat_test" has already had a free period, to try the one-per-card rule.
+    /// </summary>
+    private static async Task LaunchIncentivesAsync(AssessDb db, CancellationToken ct)
+    {
+        if (await db.Centres.FirstOrDefaultAsync(c => c.Id == CentreId, ct) is { FreeBookings: null } centre)
+        {
+            centre.FreeBookings = 0;
+            centre.FreeBookingsUntil = DateTime.UtcNow;
+        }
+        var n = 0;
+        foreach (var a in await db.Assessors.Where(a => a.Mobile == null && a.ArrangedNote == "Practice data").OrderBy(a => a.CreatedUtc).ToListAsync(ct))
+            a.Mobile = $"077009000{++n:00}";
+        if (!await db.FreePeriodClaims.AnyAsync(c => c.CardFingerprint == "fp_repeat_test", ct)
+            && await db.Assessors.Join(db.Accounts, a => a.AccountId, x => x.Id, (a, x) => new { a.Id, x.Email }).FirstOrDefaultAsync(x => x.Email == "new.assessor@assess.test", ct) is { } priya)
+            db.FreePeriodClaims.Add(new FreePeriodClaim { Id = Guid.CreateVersion7(), AssessorId = priya.Id, Email = priya.Email, CardFingerprint = "fp_repeat_test", Months = 3, CreatedUtc = DateTime.UtcNow });
         await db.SaveChangesAsync(ct);
     }
 }

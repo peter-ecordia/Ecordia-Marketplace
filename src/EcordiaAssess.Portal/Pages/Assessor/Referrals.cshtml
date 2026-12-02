@@ -1,0 +1,41 @@
+@page
+@model ReferralsModel
+@{ ViewData["Title"] = "Referrals"; var s = Model.Summary; }
+<h1>Referrals</h1>
+@if (string.IsNullOrEmpty(s.Code))
+{
+    <div class="panel"><p>Your referral link appears here once your listing is paid for. <a href="/Assessor/Listing">Your listing</a></p></div>
+}
+else
+{
+    <section class="panel">
+        <h2>Your link and code</h2>
+        <p>Share your link with other assessors. When someone signs up with it and makes their first payment after their free period, you get <strong>@Model.MonthsReward free month@(Model.MonthsReward == 1 ? "" : "s")</strong> added to your listing. Up to @s.Cap rewards count each subscription term; more are still tracked.</p>
+        <p class="secret" id="ref-link">@s.Link</p>
+        <div class="actions"><button class="btn small" type="button" data-copy="#ref-link">Copy link</button> <span>Code: <strong id="ref-code">@s.Code</strong></span> <button class="btn small" type="button" data-copy="#ref-code">Copy code</button></div>
+    </section>
+}
+<div class="cards">
+    <div class="card static"><div class="v">@s.SignedUp</div><div class="l">Signed up with your link</div></div>
+    <div class="card static"><div class="v">@s.InFreePeriod</div><div class="l">In their free period</div></div>
+    <div class="card static"><div class="v">@s.Paid</div><div class="l">Have paid</div></div>
+    <div class="card static"><div class="v">@s.Rewarded</div><div class="l">Earned you a reward</div></div>
+    <div class="card static"><div class="v">@s.MonthsEarned</div><div class="l">Free months earned</div></div>
+    <div class="card static"><div class="v">@s.MonthsUsed</div><div class="l">Free months used</div></div>
+    <div class="card static"><div class="v">@s.MonthsToCome</div><div class="l">Free months still to come</div></div>
+    <div class="card static"><div class="v">@(s.NextPaymentUtc?.ToLocalTime().ToString("d MMM yyyy") ?? "–")</div><div class="l">Your next payment</div></div>
+</div>
+<p class="muted small">This term: @s.RewardsThisTerm of @s.Cap rewards. @(s.Held > 0 ? $"{s.Held} reward{(s.Held == 1 ? " is" : "s are")} held until you subscribe again." : "")</p>
+@if (s.List.Count > 0)
+{
+    <div class="table-wrap"><table class="data">
+        <thead><tr><th>Assessor</th><th>Signed up</th><th>Where they are</th><th class="num">Free months for you</th></tr></thead>
+        <tbody>
+        @foreach (var (r, name) in s.List)
+        {
+            <tr><td>@name</td><td>@r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</td><td><span class="chip @(r.Status switch { ReferralStatus.Rewarded => "good", ReferralStatus.Held or ReferralStatus.InFreePeriod => "info", ReferralStatus.SignedUp => "neutral", _ => "muted" })">@ReferralStatus.Label(r.Status)</span></td>
+                <td class="num">@(r.Status == ReferralStatus.Rewarded ? $"{r.RewardMonths}, from {r.RewardFromUtc?.ToLocalTime():d MMM yyyy}" : "–")</td></tr>
+        }
+        </tbody>
+    </table></div>
+}

@@ -27,7 +27,7 @@ public sealed record ApproveResult(bool Done, string? CheckoutUrl, string Messag
 /// partner's webhook in the same unit of work.
 /// </summary>
 public sealed class BookingService(AssessDb db, IPayments payments, SettingsService settings, Notifier notify,
-    IOptions<SiteOptions> site, ILogger<BookingService> log)
+    IOptions<SiteOptions> site, ILogger<BookingService> log, IncentiveService incentives)
 {
     private string Portal => site.Value.PortalUrl.TrimEnd('/');
 
@@ -165,6 +165,11 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
     {
         if (QuoteMaths.Problem(lines) is { } problem) throw ApiProblem.Invalid(problem);
         var fee = await settings.FeeAsync(ct);
+        // Free bookings for centres (launch incentives, spec 4): no booking fee while the centre has free bookings
+        // left; a quote change keeps whatever the approved quote had.
+        var approved = version > 1 ? await ApprovedQuoteAsync(b.Id, ct) : null;
+        var waived = approved?.FeeWaived ?? (await incentives.FreeBookingsAsync(b.CentreId, b.Id, ct)).Left > 0;
+        if (waived) fee = new FeeSettings(0m, 0);
         var totals = QuoteMaths.Totals(lines, assessor.VatRate, fee);
         var q = new Quote
         {
@@ -172,7 +177,7 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
             Note = note?.Trim(), Reason = reason?.Trim(), VatRate = assessor.VatRate, VatNumber = assessor.VatNumber,
             SubtotalPence = totals.SubtotalPence, VatPence = totals.VatPence, TotalPence = totals.TotalPence,
             FeePence = totals.FeePence, FeeVatPence = totals.FeeVatPence, HoldPence = totals.HoldPence,
-            FeePercent = fee.Percent, FeeMinimumPence = fee.MinimumPence, CreatedUtc = DateTime.UtcNow,
+            FeePercent = fee.Percent, FeeMinimumPence = fee.MinimumPence, FeeWaived = waived, CreatedUtc = DateTime.UtcNow,
         };
         var i = 0;
         foreach (var l in lines)
@@ -236,6 +241,8 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
         var centre = await db.Centres.FirstAsync(c => c.Id == b.CentreId, ct);
         var assessor = await db.Assessors.FirstAsync(a => a.Id == b.AssessorId, ct);
         Require(assessor.PayoutsReady && assessor.ConnectAccountId is not null, "The assessor's payouts aren't set up, so they can't be paid yet. They've been asked to finish it.");
+        if (quote.FeeWaived && !change && (await incentives.FreeBookingsAsync(b.CentreId, b.Id, ct)).Left <= 0)
+            throw ApiProblem.Conflict("Your free bookings have all been used since this quote was sent. Ask the assessor to send the quote again: it will include the booking fee.");
         var fee = quote.FeePence + quote.FeeVatPence;
         var description = $"{b.Title} ({b.Reference}) with {assessor.DisplayName}";
 

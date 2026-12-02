@@ -16,5 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\EcordiaAssess.Core\EcordiaAssess.Core.csproj" />
+    <!-- The feed parsers (RegisterSyncService) are pure functions in Data. -->
+    <ProjectReference Include="..\..\src\EcordiaAssess.Data\EcordiaAssess.Data.csproj" />
   </ItemGroup>
 </Project>

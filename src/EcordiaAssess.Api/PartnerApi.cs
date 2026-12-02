@@ -61,6 +61,15 @@ public static class PartnerApi
             return Results.Ok(new { centre_id = centre.Id, name = centre.Name, external_centre_id = body.ExternalCentreId });
         }).WithSummary("Connect a centre: its admin made a one-off code in Ecordia Assess (Centre settings › Connections).");
 
+        v1.MapGet("/centre", async (HttpContext http, IncentiveService incentives, AssessDb db, CancellationToken ct) =>
+        {
+            var caller = await AuthAsync(http, ct);
+            var (left, offered, until) = await incentives.FreeBookingsAsync(caller.CentreId!.Value, null, ct);
+            using var _ = DbScope.Use(DbScope.ForPlatform());
+            var c = await db.Centres.AsNoTracking().FirstAsync(x => x.Id == caller.CentreId, ct);
+            return Results.Ok(new { id = c.Id, name = c.Name, free_bookings = new { left, offered, until } });
+        }).WithSummary("The connected centre, and its free bookings: no booking fee on its first jobs within the offer's time limit.");
+
         // ---- Bookings ----
         v1.MapPost("/bookings", async (CreateBooking body, HttpContext http, BookingService bookings, CancellationToken ct) =>
         {
@@ -216,7 +225,7 @@ public static class PartnerApi
             quotes = quotes.Select(q => new
             {
                 q.Version, q.Status, q.Note, q.Reason, subtotal_pence = q.SubtotalPence, vat_pence = q.VatPence, total_pence = q.TotalPence,
-                booking_fee_pence = q.FeePence, booking_fee_vat_pence = q.FeeVatPence, hold_pence = q.HoldPence,
+                booking_fee_pence = q.FeePence, booking_fee_vat_pence = q.FeeVatPence, hold_pence = q.HoldPence, booking_fee_waived = q.FeeWaived,
                 lines = q.Lines.OrderBy(l => l.SortOrder).Select(l => new { l.Kind, l.Label, l.Quantity, unit_pence = l.UnitPence, amount_pence = l.AmountPence, claimed_quantity = l.ClaimedQuantity, claimed_pence = l.ClaimedPence }),
             }),
         };

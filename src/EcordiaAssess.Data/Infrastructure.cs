@@ -138,6 +138,14 @@ public sealed class SettingsService(AssessDb db)
     public const string DisputeWindowDays = "time.dispute_window_working_days";
     public const string ReviewerAcceptHours = "time.reviewer_accept_hours";
     public const string ReviewerDecideDays = "time.reviewer_decide_working_days";
+    public const string FreePeriodMonths = "incentive.free_period_months";
+    public const string FreePeriodReminderDays = "incentive.free_period_reminder_days";
+    public const string ReferralMonthsMonthly = "referral.reward_months_month";
+    public const string ReferralMonthsYearly = "referral.reward_months_year";
+    public const string ReferralCap = "referral.cap";
+    public const string FreeBookings = "centre.free_bookings";
+    public const string FreeBookingsDays = "centre.free_bookings_days";
+    public const string LaunchDate = "marketplace.launch_date";
 
     public async Task<Dictionary<string, string>> AllAsync(CancellationToken ct = default) =>
         await db.Settings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, ct);

@@ -43,19 +43,21 @@ public static class DisputeStatus
 
 /// <summary>An IQA who could review a dispute.</summary>
 /// <param name="AssessesSkill">They assess the booking's standard or learning aim (preferred).</param>
-public sealed record ReviewerCandidate(Guid AssessorId, bool AssessesSkill);
+/// <param name="SameSector">They assess something in the same sector subject area (the wider match, preferred next).</param>
+public sealed record ReviewerCandidate(Guid AssessorId, bool AssessesSkill, bool SameSector = false);
 
 public static class ReviewerPick
 {
     /// <summary>
-    /// Picks one at random: from those who assess the booking's standard or aim if there are any, otherwise from
-    /// everyone eligible. Who is eligible (independent, verified, IQA, opted in) is decided before this.
+    /// Picks one at random: from those who assess the booking's standard or aim if there are any, then from those in
+    /// the same sector subject area (LARS), otherwise from everyone eligible. Who is eligible (independent, verified, IQA, opted in) is decided before this.
     /// </summary>
     public static Guid? Choose(IReadOnlyList<ReviewerCandidate> candidates, Func<int, int>? random = null)
     {
         if (candidates.Count == 0) return null;
         var matching = candidates.Where(c => c.AssessesSkill).ToList();
-        var pool = matching.Count > 0 ? matching : candidates.ToList();
+        var sector = candidates.Where(c => c.SameSector).ToList();
+        var pool = matching.Count > 0 ? matching : sector.Count > 0 ? sector : candidates.ToList();
         var next = random ?? System.Security.Cryptography.RandomNumberGenerator.GetInt32;
         return pool[next(pool.Count)].AssessorId;
     }

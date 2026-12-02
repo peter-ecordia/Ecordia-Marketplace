@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EcordiaAssess.Portal.Pages.Centre;
 
-public sealed class CentreHomeModel(AssessDb db, SettingsService settings) : CentrePage(db)
+public sealed class CentreHomeModel(AssessDb db, SettingsService settings, IncentiveService incentives) : CentrePage(db)
 {
     public int Action { get; private set; }
     public int Waiting { get; private set; }
@@ -17,6 +17,8 @@ public sealed class CentreHomeModel(AssessDb db, SettingsService settings) : Cen
     public int ReviewDays { get; private set; }
     public bool Connected { get; private set; }
     public List<Booking> NeedYou { get; private set; } = [];
+    public int FreeLeft { get; private set; }
+    public DateTime? FreeUntil { get; private set; }
 
     public async Task OnGetAsync(CancellationToken ct)
     {
@@ -34,6 +36,7 @@ public sealed class CentreHomeModel(AssessDb db, SettingsService settings) : Cen
         var times = await settings.TimesAsync(ct);
         RespondHours = times.RespondHours;
         ReviewDays = times.ReviewWorkingDays;
+        (FreeLeft, _, FreeUntil) = await incentives.FreeBookingsAsync(Centre.Id, null, ct);
         Connected = await Db.CentreConnections.AsNoTracking().AnyAsync(c => c.CentreId == Centre.Id && c.ConnectedUtc != null && c.RevokedUtc == null, ct);
     }
 }

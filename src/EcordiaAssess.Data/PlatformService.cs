@@ -56,6 +56,31 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// The launch incentives (spec 6). Each change is logged with who, when and the old and new values (SettingsService
+    /// does that). New values apply to new sign-ups, referrals and centres from now; those who already qualified keep theirs.
+    /// </summary>
+    public async Task SetIncentivesAsync(int freeMonths, int reminderDays, int rewardMonthly, int rewardYearly, int cap, int freeBookings, int freeDays, string? launchDate, string by, CancellationToken ct)
+    {
+        if (freeMonths is < 0 or > 24) throw ApiProblem.Invalid("The free period must be 0 to 24 months (0 switches it off).");
+        if (reminderDays is < 1 or > 60) throw ApiProblem.Invalid("The reminder must be 1 to 60 days before the free period ends.");
+        if (rewardMonthly is < 0 or > 24 || rewardYearly is < 0 or > 24) throw ApiProblem.Invalid("Referral rewards must be 0 to 24 months.");
+        if (cap is < 0 or > 100) throw ApiProblem.Invalid("The cap must be 0 to 100 referral rewards per term.");
+        if (freeBookings is < 0 or > 100) throw ApiProblem.Invalid("Free bookings must be 0 to 100 (0 switches the offer off).");
+        if (freeDays is < 1 or > 3650) throw ApiProblem.Invalid("The free bookings time limit must be 1 to 3,650 days.");
+        if (!string.IsNullOrWhiteSpace(launchDate) && !DateOnly.TryParse(launchDate, System.Globalization.CultureInfo.InvariantCulture, out _)) throw ApiProblem.Invalid("Enter the launch date as a date.");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        await settings.SetAsync(SettingsService.FreePeriodMonths, freeMonths.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.FreePeriodReminderDays, reminderDays.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.ReferralMonthsMonthly, rewardMonthly.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.ReferralMonthsYearly, rewardYearly.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.ReferralCap, cap.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.FreeBookings, freeBookings.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.FreeBookingsDays, freeDays.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.LaunchDate, launchDate?.Trim() ?? "", by, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     // Discount codes: never deleted, so who used each one is kept. Stopped and started again any time.
     public async Task<DiscountCode> CreateDiscountAsync(DiscountInput i, string by, CancellationToken ct)
     {
@@ -214,7 +239,13 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
             {
                 if (e.Title != title || e.Level != level || e.Retired) { e.Title = title; e.Level = level; e.Retired = false; updated++; }
             }
-            else { db.Register.Add(new RegisterEntry { Kind = kind, Code = code, Title = title.Length > 300 ? title[..300] : title, Level = level }); added++; }
+            else
+            {
+                // A by-hand import has no dates: an aim is treated as operating from today, so it can be chosen.
+                db.Register.Add(new RegisterEntry { Kind = kind, Code = code, Title = title.Length > 300 ? title[..300] : title, Level = level,
+                    OperationalStartDate = kind == "aim" ? DateOnly.FromDateTime(DateTime.UtcNow) : null, UpdatedUtc = DateTime.UtcNow });
+                added++;
+            }
         }
         foreach (var e in existing.Values.Where(e => !rows.ContainsKey(e.Code) && !e.Retired)) { e.Retired = true; retired++; }
         Audit.Add(db, "platform", by, "register.imported", "register", kind, $"{added} added, {updated} updated, {retired} retired");

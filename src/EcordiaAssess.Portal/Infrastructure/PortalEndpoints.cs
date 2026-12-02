@@ -70,6 +70,10 @@ public static class PortalEndpoints
                             await notify.ToAssessorAccountAsync(a.Id, "Your listing has ended", "<p>Your listing subscription has ended, so you're no longer shown to centres. Bookings you already have carry on.</p>", "/Assessor/Listing", "Your listing", ct);
                     }
                     break;
+                case "charge.refunded" or "charge.dispute.created":
+                    if (Prop("invoice") is { } refundedInvoice)
+                        await http.RequestServices.GetRequiredService<IncentiveService>().PaymentReversedAsync(refundedInvoice, ct);
+                    break;
                 case "account.updated":
                     if (Prop("id") is { } acct && await db.Assessors.FirstOrDefaultAsync(x => x.ConnectAccountId == acct, ct) is { } who)
                         await assessors.RefreshPayoutsAsync(who, ct);
@@ -80,16 +84,37 @@ public static class PortalEndpoints
 
         if (!app.Environment.IsDevelopment()) return;
 
+        // ---- Moving time on for a test (development only): end an assessor's free period now; the jobs then take the
+        // first payment (simulated Stripe), which earns their referrer a reward. ----
+        app.MapPost("/dev/assess/end-free-period", async (HttpContext http, AssessDb db, IPayments payments, CancellationToken ct) =>
+        {
+            var email = Secrets.NormaliseEmail((await http.Request.ReadFormAsync(ct))["email"].ToString());
+            using var _ = DbScope.Use(DbScope.ForPlatform());
+            var a = await (from x in db.Assessors join acc in db.Accounts on x.AccountId equals acc.Id where acc.Email == email select x).FirstOrDefaultAsync(ct);
+            if (a?.SubscriptionId is null) return Results.NotFound();
+            await payments.SetNextPaymentAsync(a.SubscriptionId, DateTime.UtcNow.AddSeconds(-1), ct);
+            a.PaidUntilUtc = a.TrialEndsUtc = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { ended = true });
+        }).AllowAnonymous().DisableAntiforgery();
+
+        // ---- Practice copies of the national registers' feeds (development only) ----
+        app.MapGet("/dev/registers/standards.json", () => Results.Text(PracticeFeeds.StandardsJson(), "application/json")).AllowAnonymous();
+        app.MapGet("/dev/registers/lars.zip", () => Results.File(PracticeFeeds.LarsZip(), "application/zip", "lars.zip")).AllowAnonymous();
+        app.MapGet("/dev/registers/ofqual.csv", () => Results.Text(PracticeFeeds.OfqualCsv(), "text/csv")).AllowAnonymous();
+
         // ---- Simulated Stripe, development copies with no Stripe key only ----
         app.MapGet("/dev/stripe/checkout", async (string session, FakePayments fake, CancellationToken ct) =>
         {
             var s = await fake.SessionAsync(session, ct);
             if (s is null) return Results.NotFound();
-            var what = s.Mode == "payment" ? $"Hold of {Money.Format(s.AmountPence)} on your card (a hold, not a charge)" : WebUtility.HtmlEncode(s.Description);
+            var what = s.Mode == "payment" ? $"Hold of {Money.Format(s.AmountPence)} on your card (a hold, not a charge)"
+                : s.FreeMonths > 0 ? $"Free for {s.FreeMonths} month{(s.FreeMonths == 1 ? "" : "s")}: nothing taken today" : WebUtility.HtmlEncode(s.Description);
+            var cards = s.Mode == "subscription" ? """<fieldset><legend>Test card</legend><label class="check"><input type="radio" name="card" value="new" checked /> <span>A new test card</span></label><label class="check"><input type="radio" name="card" value="repeat" /> <span>The same card as an earlier sign-up (fp_repeat_test)</span></label></fieldset>""" : "";
             return DevPage("Simulated card payment", $"""
                 <p class="muted">Simulated Stripe for this development copy: nothing is charged and nothing leaves this computer.</p>
                 <div class="panel"><p><strong>{what}</strong></p><p class="muted small">{WebUtility.HtmlEncode(s.Description)}</p>
-                <form method="post" action="/dev/stripe/checkout"><input type="hidden" name="session" value="{s.Id}" />
+                <form method="post" action="/dev/stripe/checkout"><input type="hidden" name="session" value="{s.Id}" />{cards}
                 <div class="actions"><button class="btn primary" name="decline" value="0" type="submit">Pay with test card</button>
                 <button class="btn" name="decline" value="1" type="submit">Go back without paying</button></div></form></div>
                 """);
@@ -97,7 +122,7 @@ public static class PortalEndpoints
         app.MapPost("/dev/stripe/checkout", async (HttpContext http, FakePayments fake, CancellationToken ct) =>
         {
             var form = await http.Request.ReadFormAsync(ct);
-            return Results.Redirect(await fake.CompleteAsync(form["session"]!, form["decline"] == "1", ct));
+            return Results.Redirect(await fake.CompleteAsync(form["session"]!, form["decline"] == "1", ct, form["card"] == "repeat" ? "fp_repeat_test" : null));
         }).DisableAntiforgery();
         app.MapGet("/dev/stripe/connect", (string account, string @return) => DevPage("Simulated payouts set-up", $"""
             <p class="muted">Simulated Stripe Connect for this development copy.</p>

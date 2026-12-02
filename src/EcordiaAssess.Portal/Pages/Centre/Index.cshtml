@@ -10,6 +10,10 @@
     <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on your card now</div></a>
     <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Spent)</div><div class="l">Spent in the last 12 months</div></a>
 </div>
+@if (Model.FreeLeft > 0)
+{
+    <div class="note"><strong>@Model.FreeLeft free booking@(Model.FreeLeft == 1 ? "" : "s") left:</strong> no booking fee on your next @(Model.FreeLeft == 1 ? "job" : $"{Model.FreeLeft} jobs") booked by @Model.FreeUntil?.ToLocalTime().ToString("d MMMM yyyy"). You still pay the assessor's quote; they're paid in full.</div>
+}
 @if (Model.NeedYou.Count > 0)
 {
     <section class="panel">

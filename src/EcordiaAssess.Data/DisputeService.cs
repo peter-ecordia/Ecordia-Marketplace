@@ -106,6 +106,7 @@ public sealed class DisputeService(AssessDb db, BookingService bookings, IPaymen
         var now = DateTime.UtcNow;
         var today = DateOnly.FromDateTime(now);
         var workedForCentre = db.Bookings.Where(x => x.CentreId == b.CentreId).Select(x => x.AssessorId);
+        var sector = b.SkillCode is null ? null : await db.Register.AsNoTracking().Where(r => r.Kind == b.SkillKind && r.Code == b.SkillCode).Select(r => r.SectorSubjectArea).FirstOrDefaultAsync(ct);
         var rows = await db.Assessors.AsNoTracking()
             .Where(a => a.ReviewsDisputes && a.Status == AssessorStatus.Listed
                 && ((a.PaidUntilUtc != null && a.PaidUntilUtc > now) || (a.ArrangedUntil != null && a.ArrangedUntil >= today))
@@ -116,8 +117,9 @@ public sealed class DisputeService(AssessDb db, BookingService bookings, IPaymen
             {
                 a.Id,
                 Match = b.SkillCode != null && db.AssessorSkills.Any(s => s.AssessorId == a.Id && s.Kind == b.SkillKind && s.Code == b.SkillCode),
+                Sector = sector != null && db.AssessorSkills.Any(s => s.AssessorId == a.Id && db.Register.Any(r => r.Kind == s.Kind && r.Code == s.Code && r.SectorSubjectArea == sector)),
             }).ToListAsync(ct);
-        return rows.Select(r => new ReviewerCandidate(r.Id, r.Match)).ToList();
+        return rows.Select(r => new ReviewerCandidate(r.Id, r.Match, r.Sector)).ToList();
     }
 
     private async Task PickReviewerAsync(Dispute d, CancellationToken ct)

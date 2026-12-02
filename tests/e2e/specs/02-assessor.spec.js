@@ -16,6 +16,7 @@ test('2.1 Anyone can sign up; the emailed link proves the address and opens the 
   await page.getByLabel('First name', { exact: true }).fill('Taylor');
   await page.getByLabel('Last name', { exact: true }).fill(`Test${id}`);
   await page.getByLabel('Your personal email').fill(email);
+  await page.getByLabel('Mobile number').fill('07700 ' + String(Date.now()).slice(-6));
   await page.getByRole('button', { name: 'Sign up' }).click();
   await expect(page.locator('.flash.error')).toContainText('Accept the marketplace terms');
   await page.getByLabel(/I accept the marketplace terms/).check();
@@ -102,19 +103,22 @@ test('2.5 The listing shows the price before VAT, the code, VAT at 20% and what 
   await expect(table).toContainText('VAT at 20%£40');
   await expect(table).toContainText('To pay today, including VAT£240');
   await expect(page.getByText(/This renews every year until you stop it/)).toBeVisible();
+  // Launch incentives: a new assessor's first months are free, so nothing is taken today.
+  await expect(page.getByText(/Free for your first 3 months: to pay today £0/)).toBeVisible();
 });
 
-test('2.6 Paying lists them straight away; payments, the code and renewal are read back', async ({ page }) => {
+test('2.6 Starting the listing lists them straight away, free for now; the code and renewal are read back', async ({ page }) => {
   await signIn(page, email);
   await page.goto(`/Assessor/Listing?item=listing-year&code=${code}`);
-  await page.getByRole('button', { name: 'Pay £240 by card' }).click();
+  await page.getByRole('button', { name: 'Start my 3-month free period' }).click();
   await expect(page).toHaveURL(/dev\/stripe\/checkout/);
+  await expect(page.getByText('Free for 3 months: nothing taken today')).toBeVisible();
   await page.getByRole('button', { name: 'Pay with test card' }).click();
-  await expect(page.getByText('Paid. You\'re listed and centres can find you now.')).toBeVisible();
+  await expect(page.getByText(/You're listed and centres can find you now. Your free period runs until/)).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Listing' })).toContainText('Listed');
   await expect(page.getByText(`Discount code ${code}`)).toBeVisible();
-  await expect(page.locator('table.data')).toContainText('£50');
-  await expect(page.locator('table.data')).toContainText('Paid');
+  await expect(page.getByText(/You're in your free period until/)).toBeVisible();
+  await expect(page.locator('table.data')).toContainText('(free period starts)');
   page.once('dialog', d => d.accept());
   await page.getByRole('button', { name: 'Stop renewing' }).click();
   await expect(page.getByText(/Your listing won't renew/).first()).toBeVisible();

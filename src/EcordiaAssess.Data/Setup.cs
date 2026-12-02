@@ -21,11 +21,13 @@ public static class Setup
         services.Configure<SiteOptions>(config.GetSection("Site"));
         services.Configure<EmailOptions>(config.GetSection("Email"));
         services.Configure<JobOptions>(config.GetSection("Jobs"));
+        services.Configure<RegisterFeedOptions>(config.GetSection(RegisterFeedOptions.Section));
         services.Configure<PaymentOptions>(config.GetSection(PaymentOptions.Section));
         services.PostConfigure<PaymentOptions>(o => o.TestMode = env.IsDevelopment() && string.IsNullOrWhiteSpace(o.SecretKey));
 
         services.AddHttpClient();
         services.AddHttpClient("webhooks", c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient("registers", c => { c.Timeout = TimeSpan.FromMinutes(10); c.DefaultRequestHeaders.UserAgent.ParseAdd("EcordiaAssess/1.0"); });
         services.AddHttpClient<StripePayments>();
         services.AddHttpClient<SendGridEmailSender>();
         services.AddSingleton<FakePayments>();
@@ -42,6 +44,8 @@ public static class Setup
         services.AddScoped<PlatformService>();
         services.AddScoped<PartnerService>();
         services.AddScoped<DisputeService>();
+        services.AddScoped<IncentiveService>();
+        services.AddScoped<RegisterSyncService>();
         services.AddSingleton<AssessJobs>();
         return services;
     }

@@ -8,6 +8,10 @@
     @if (a.PaidUntilUtc is { } until && active) { <div class="card static"><div class="v">@until.ToLocalTime().ToString("d MMM yyyy")</div><div class="l">@(a.CancelAtPeriodEnd ? "Listed until (won't renew)" : "Renews on")</div></div> }
     @if (a.ArrangedUntil is { } arr) { <div class="card static"><div class="v">@arr.ToString("d MMM yyyy")</div><div class="l">Arranged with Ecordia until</div></div> }
 </div>
+@if (a.TrialEndsUtc is { } te && te > DateTime.UtcNow && active)
+{
+    <div class="note"><strong>You're in your free period until @te.ToLocalTime().ToString("d MMMM yyyy").</strong> Nothing has been taken yet. Your first payment is taken then, unless you stop renewing before. We'll remind you @Model.TrialReminderDays days before.</div>
+}
 @if (a.ArrangedUntil is not null)
 {
     <div class="note">Ecordia has switched your listing on until @a.ArrangedUntil?.ToString("d MMMM yyyy") because you pay another way (@(a.ArrangedNote ?? "by invoice")). There's nothing to pay here.</div>
@@ -62,10 +66,15 @@ else if (a.ArrangedUntil is null)
                     <tfoot><tr class="total"><td>To pay today, including VAT</td><td class="num">@Money.Format(q.Charge.TotalPence)</td></tr></tfoot>
                 </table>
                 @if (q.CodeProblem is not null) { <p class="error" role="alert">@q.CodeProblem</p> }
+                @if (Model.Free.Months > 0)
+                {
+                    <p class="note"><strong>Free for your first @Model.Free.Months month@(Model.Free.Months == 1 ? "" : "s"): to pay today £0.</strong> We take your card now, and the first payment of @Money.Format(q.Charge.TotalPence) including VAT is taken on @DateTime.UtcNow.AddMonths(Model.Free.Months).ToLocalTime().ToString("d MMMM yyyy"). We remind you @Model.TrialReminderDays days before, and you can stop at any time.</p>
+                }
+                else if (Model.Free.WhyNot is { } why) { <p class="muted small">No free period: @why</p> }
                 <p>This renews every @q.Price.Interval until you stop it@(q.Code is { Duration: "forever" } ? ", with the code taken off each time" : q.Code is { Duration: "repeating" } c2 ? $", with the code taken off for the first {c2.Years} year{(c2.Years == 1 ? "" : "s")}" : ""). You can stop renewing at any time on this page, and we'll remind you before each renewal.</p>
                 <form method="post" asp-page-handler="Pay">
                     <input type="hidden" name="item" value="@q.Price.Item" /><input type="hidden" name="code" value="@(q.Code?.Code)" />
-                    <button class="btn primary" type="submit">Pay @Money.Format(q.Charge.TotalPence) by card</button>
+                    <button class="btn primary" type="submit">@(Model.Free.Months > 0 ? $"Start my {Model.Free.Months}-month free period" : $"Pay {Money.Format(q.Charge.TotalPence)} by card")</button>
                 </form>
             }
         }
@@ -80,7 +89,7 @@ else if (a.ArrangedUntil is null)
             <tbody>
             @foreach (var p in Model.Payments)
             {
-                <tr><td>@p.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</td><td class="num">@Money.Format(p.BeforeVatPence)</td><td class="num">@Money.Format(p.DiscountPence)</td><td class="num">@Money.Format(p.VatPence)</td><td class="num">@Money.Format(p.TotalPence)</td>
+                <tr><td>@p.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")@(p.TotalPence == 0 ? " (free period starts)" : "")</td><td class="num">@Money.Format(p.BeforeVatPence)</td><td class="num">@Money.Format(p.DiscountPence)</td><td class="num">@Money.Format(p.VatPence)</td><td class="num">@Money.Format(p.TotalPence)</td>
                     <td><span class="chip @(p.Status == "paid" ? "good" : "warn")">@(p.Status == "paid" ? "Paid" : "Failed")</span> @if (p.InvoiceUrl is { } u) { <a href="@u" target="_blank" rel="noopener">Invoice</a> }</td></tr>
             }
             </tbody>

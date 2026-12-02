@@ -22,6 +22,7 @@
         <partial name="_Quote" model="q" />
         @if (Model.IsAdmin)
         {
+            @if (q.FeeWaived && v.PendingChange is null) { <p class="note">This is one of your free bookings: no booking fee. You'll have @Math.Max(0, Model.FreeBookingsLeft - 1) free booking@(Model.FreeBookingsLeft - 1 == 1 ? "" : "s") left after this.</p> }
             <p>Approving places a <strong>hold of @Money.Format(q.HoldPence)</strong> on your card, not a charge. You're charged only for the work actually done, after your review window, and never more than this.</p>
             <div class="actions">
                 <form method="post" asp-page-handler="Approve" asp-route-id="@b.Id" class="inline"><button class="btn primary" type="submit">@(v.PendingChange is not null ? "Approve the change" : "Approve and pay by card")</button></form>

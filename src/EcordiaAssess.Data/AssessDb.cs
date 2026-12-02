@@ -122,6 +122,10 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
     public DbSet<Dispute> Disputes => Set<Dispute>();
     public DbSet<DisputeStatement> DisputeStatements => Set<DisputeStatement>();
     public DbSet<DisputeInvite> DisputeInvites => Set<DisputeInvite>();
+    public DbSet<FreePeriodClaim> FreePeriodClaims => Set<FreePeriodClaim>();
+    public DbSet<Referral> Referrals => Set<Referral>();
+    public DbSet<RegisterSync> RegisterSyncs => Set<RegisterSync>();
+    public DbSet<CustomSkill> CustomSkills => Set<CustomSkill>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -182,6 +186,10 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         b.Entity<Dispute>(e => { e.ToTable("Dispute", t => t.UseSqlOutputClause(false)); e.Property(x => x.FeeVatRate).HasPrecision(5, 4); });
         b.Entity<DisputeStatement>().ToTable("DisputeStatement", t => t.UseSqlOutputClause(false));
         b.Entity<DisputeInvite>().ToTable("DisputeInvite");
+        b.Entity<FreePeriodClaim>().ToTable("FreePeriodClaim");
+        b.Entity<Referral>().ToTable("Referral");
+        b.Entity<RegisterSync>().ToTable("RegisterSync");
+        b.Entity<CustomSkill>().ToTable("CustomSkill");
 
         // The foreign keys in database/001, so EF saves rows in the right order (the entities have no navigations).
         void Fk<TDep, TPrin>(System.Linq.Expressions.Expression<Func<TDep, object?>> key) where TDep : class where TPrin : class =>
@@ -226,5 +234,9 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         Fk<DisputeStatement, Dispute>(x => x.DisputeId);
         Fk<DisputeInvite, Dispute>(x => x.DisputeId);
         Fk<DisputeInvite, Assessor>(x => x.ReviewerId);
+        Fk<FreePeriodClaim, Assessor>(x => x.AssessorId);
+        b.Entity<Referral>().HasOne<Assessor>().WithMany().HasForeignKey(x => x.ReferrerId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<Referral>().HasOne<Assessor>().WithMany().HasForeignKey(x => x.ReferredId).OnDelete(DeleteBehavior.NoAction);
+        Fk<CustomSkill, Assessor>(x => x.AssessorId);
     }
 }

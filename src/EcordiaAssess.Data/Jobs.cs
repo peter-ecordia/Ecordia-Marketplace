@@ -31,6 +31,7 @@ public sealed class AssessJobs(IServiceScopeFactory scopes, IHttpClientFactory h
             await Webhooks.DeliverDueAsync(sp.GetRequiredService<AssessDb>(), http.CreateClient("webhooks"), log, c);
         }, ct);
         await StepAsync("reminders", RemindersAsync, ct);
+        await StepAsync("registers", (sp, c) => sp.GetRequiredService<RegisterSyncService>().RunDueAsync(c), ct);
     }
 
     private async Task StepAsync(string name, Func<IServiceProvider, CancellationToken, Task> step, CancellationToken ct)
@@ -116,6 +117,18 @@ public sealed class AssessJobs(IServiceScopeFactory scopes, IHttpClientFactory h
                 "/Assessor/Credentials", "Update your documents", ct);
         }
 
+        // Free periods: a reminder before each ends (launch incentives, spec 2).
+        var trialDays = await settings.IntAsync(SettingsService.FreePeriodReminderDays, 7, ct);
+        foreach (var a in await db.Assessors.Where(a => a.TrialEndsUtc != null && a.TrialEndsUtc > now && a.TrialEndsUtc <= now.AddDays(trialDays) && a.TrialReminderSentUtc == null && !a.CancelAtPeriodEnd).Take(200).ToListAsync(ct))
+        {
+            a.TrialReminderSentUtc = now;
+            await db.SaveChangesAsync(ct);
+            var price = await db.Prices.AsNoTracking().FirstOrDefaultAsync(p => p.Item == a.SubscriptionItem, ct);
+            await notify.ToAssessorAccountAsync(a.Id, $"Your free period ends on {a.TrialEndsUtc:d MMMM}",
+                $"<p>Your free period on Ecordia Assess ends on {a.TrialEndsUtc:d MMMM yyyy}. Your first payment{(price?.AmountPence is { } p ? $" of {Money.Format(p)} plus VAT" : "")} is taken then, and your listing carries on. To stop it, choose Stop renewing on Your listing before then.</p>",
+                "/Assessor/Listing", "Your listing", ct);
+        }
+
         // Listing renewals: read back from Stripe, and a reminder before each renewal.
         var yearDays = await settings.IntAsync(SettingsService.RenewalYearDays, 30, ct);
         var monthDays = await settings.IntAsync(SettingsService.RenewalMonthDays, 3, ct);
@@ -131,6 +144,7 @@ public sealed class AssessJobs(IServiceScopeFactory scopes, IHttpClientFactory h
                 continue;
             }
             var days = a.SubscriptionItem == "listing-month" ? monthDays : yearDays;
+            if (a.TrialEndsUtc > now) continue;   // the free period has its own reminder
             if (a.CancelAtPeriodEnd || a.PaidUntilUtc > now.AddDays(days) || a.RenewalReminderForUtc == a.PaidUntilUtc) continue;
             a.RenewalReminderForUtc = a.PaidUntilUtc;
             await db.SaveChangesAsync(ct);
