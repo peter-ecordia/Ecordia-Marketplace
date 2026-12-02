@@ -23,6 +23,7 @@ public static class Setup
         services.Configure<JobOptions>(config.GetSection("Jobs"));
         services.Configure<RegisterFeedOptions>(config.GetSection(RegisterFeedOptions.Section));
         services.Configure<PaymentOptions>(config.GetSection(PaymentOptions.Section));
+        services.Configure<MessagingOptions>(config.GetSection("Messaging"));
         services.PostConfigure<PaymentOptions>(o => o.TestMode = env.IsDevelopment() && string.IsNullOrWhiteSpace(o.SecretKey));
 
         services.AddHttpClient();
@@ -46,9 +47,23 @@ public static class Setup
         services.AddScoped<DisputeService>();
         services.AddScoped<IncentiveService>();
         services.AddScoped<RegisterSyncService>();
+        services.AddScoped<MessagingService>();
+        services.AddSingleton<IVirusScanner, VirusScanner>();
+        services.AddHttpClient("push", c => c.Timeout = TimeSpan.FromSeconds(15));
+        // Browser push: real Web Push when keys are configured; a development copy writes pushes to dev-emails/push.
+        services.AddScoped<IPushSender>(sp =>
+        {
+            var o = sp.GetRequiredService<IOptions<MessagingOptions>>().Value;
+            var keys = PushKeys ??= VapidKeys.LoadAsync(sp.GetRequiredService<AssessDb>(), o, env.IsDevelopment(), CancellationToken.None).GetAwaiter().GetResult();
+            return env.IsDevelopment() || keys is null
+                ? new DevPushSender(keys, sp.GetRequiredService<IOptions<EmailOptions>>(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DevPushSender>>())
+                : new WebPushSender(sp.GetRequiredService<IHttpClientFactory>().CreateClient("push"), keys, o.PushSubject);
+        });
         services.AddSingleton<AssessJobs>();
         return services;
     }
+
+    private static VapidKeys? PushKeys;
 
     public static IServiceCollection AddAssessJobs(this IServiceCollection services) => services.AddHostedService<JobsHost>();
 }

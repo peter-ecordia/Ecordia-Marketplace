@@ -1,0 +1,6 @@
+@page
+@model CentreInboxModel
+@{ ViewData["Title"] = "Messages"; }
+<div class="head"><h1>Messages</h1><div class="actions"><a class="btn primary" href="/Centre/Search">Find assessors to ask</a><a class="btn" href="/Alerts">Alert settings</a></div></div>
+<p class="muted">@Model.Centre!.Name's shared inbox: everyone your admins have given messaging sees and replies here, and each message shows who sent it. If someone leaves, the conversations stay with the centre.</p>
+<partial name="_Inbox" model="Model" />

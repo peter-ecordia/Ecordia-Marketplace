@@ -1,0 +1,42 @@
+@page
+@model AlertsModel
+@{ ViewData["Title"] = "Alerts"; var a = Model.Settings; }
+<h1>Alerts for messages</h1>
+<p class="muted">New messages always show straight away in Ecordia Assess, with the unread count in the menu. Choose how else you hear about them. Your choice is yours alone@(Model.Session.Mode == PortalSession.Centre ? ": others at your centre choose their own" : "").</p>
+<form method="post" class="panel" novalidate>
+    <h2>How often</h2>
+    <div class="grid cols-2">
+        <label class="field"><span>Email</span>
+            <select name="email">@foreach (var (k, l) in MessageRules.Frequencies) { <option value="@k" selected="@(a.EmailFrequency == k)">@l</option> }</select>
+            <span class="hint">Straight away means once a message has been unread for @Model.EmailAfter minutes, with at most one email per conversation every @Model.EmailGap minutes. You can reply to the email to answer.</span></label>
+        <label class="field"><span>Push alerts</span>
+            <select name="push">@foreach (var (k, l) in MessageRules.Frequencies) { <option value="@k" selected="@(a.PushFrequency == k)">@l</option> }</select>
+            <span class="hint">On the browsers where you've turned push on (below).</span></label>
+    </div>
+    <h2>Quiet hours</h2>
+    <p class="small">Email and push alerts wait until quiet hours end. Messages still show in Ecordia Assess. UK time; leave both empty for none.</p>
+    <div class="grid cols-2">
+        <label class="field"><span>From</span><input type="time" name="quietFrom" value="@(a.QuietFrom?.ToString("HH:mm"))" /></label>
+        <label class="field"><span>Until</span><input type="time" name="quietUntil" value="@(a.QuietUntil?.ToString("HH:mm"))" /></label>
+    </div>
+    <button class="btn primary" type="submit">Save alerts</button>
+</form>
+<section class="panel" data-push data-key="@Model.PushKey">
+    <h2>Push alerts in this browser</h2>
+    <p class="small">Push alerts pop up on this computer or phone even when Ecordia Assess isn't open. Turned on for @a.PushDevices browser@(a.PushDevices == 1 ? "" : "s") so far.</p>
+    <p data-push-status role="status">@(Model.PushKey is null ? "Push alerts aren't set up on this copy of Ecordia Assess yet." : "")</p>
+    <div class="actions">
+        <button class="btn primary" type="button" data-push-on hidden>Turn on push in this browser</button>
+        <button class="btn" type="button" data-push-off hidden>Turn off push in this browser</button>
+    </div>
+    @if (a.PushDevices > 0)
+    {
+        <form method="post" asp-page-handler="PushOffEverywhere" class="inline"><button class="btn small" type="submit">Turn off push on all your browsers</button></form>
+    }
+    <p class="muted small">If you've linked an e-portfolio account (for example Ecordia), its app can also alert you once the e-portfolio supports marketplace messages.</p>
+    @Html.AntiForgeryToken()
+</section>
+@if (Model.Session.Mode == PortalSession.Centre)
+{
+    <p class="small">Whether alert emails include the message text is a centre setting, on <a href="/Centre/Settings#messaging">Centre settings</a> (admins).</p>
+}

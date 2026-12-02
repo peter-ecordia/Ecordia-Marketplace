@@ -27,7 +27,7 @@ public sealed record ApproveResult(bool Done, string? CheckoutUrl, string Messag
 /// partner's webhook in the same unit of work.
 /// </summary>
 public sealed class BookingService(AssessDb db, IPayments payments, SettingsService settings, Notifier notify,
-    IOptions<SiteOptions> site, ILogger<BookingService> log, IncentiveService incentives)
+    IOptions<SiteOptions> site, ILogger<BookingService> log, IncentiveService incentives, MessagingService messaging)
 {
     private string Portal => site.Value.PortalUrl.TrimEnd('/');
 
@@ -75,6 +75,7 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
         Require(centre.MarketplaceTermsAcceptedUtc is not null, "Your centre's admin needs to accept the marketplace terms first (Centre settings).");
         var assessor = await db.Assessors.FirstOrDefaultAsync(a => a.Id == r.AssessorId, ct) ?? throw ApiProblem.NotFound("That assessor");
         Require(assessor.InSearch(DateTime.UtcNow), "That assessor isn't taking bookings at the moment.");
+        if (await messaging.CannotContactAsync(centreId, assessor.Id, ct) is { } blocked) throw ApiProblem.Conflict(blocked);
         if (string.IsNullOrWhiteSpace(r.Title) || r.Title.Trim().Length > 200) throw ApiProblem.Invalid("Give the request a short title (up to 200 characters).");
         if (r.Mode is not ("remote" or "in_person")) throw ApiProblem.Invalid("Choose remote assessment or an in-person observation.");
         if (r.Mode == "remote" && r.Evidence.Count == 0) throw ApiProblem.Invalid("Choose the learner evidence to be assessed.");
@@ -114,6 +115,8 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
             });
         }
         Event(b, "requested", $"{b.RequestedByName} at {centre.Name} asked for a quote.", actor);
+        // A booking request opens the pair's conversations (section 11.1): the booking's thread and the general one.
+        await messaging.ForBookingAsync(b, actor.AccountId, ct);
         Audit.Add(db, actor.Type, actor.Name, "booking.requested", "booking", b.Id.ToString());
         await db.SaveChangesAsync(ct);
         await notify.ToAssessorAsync(b, "New assessment request",

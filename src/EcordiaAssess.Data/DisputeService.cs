@@ -112,6 +112,8 @@ public sealed class DisputeService(AssessDb db, BookingService bookings, IPaymen
                 && ((a.PaidUntilUtc != null && a.PaidUntilUtc > now) || (a.ArrangedUntil != null && a.ArrangedUntil >= today))
                 && a.VerifiedUtc != null && a.BadgeSuspendedUtc == null && a.PayoutsReady && a.ConnectAccountId != null
                 && a.Id != b.AssessorId && !workedForCentre.Contains(a.Id) && !exclude.Contains(a.Id)
+                // Away with "pause my peer reviews" ticked (section 11.9 and 9.8).
+                && !(a.AwayPausesReviews && a.AwayFrom != null && a.AwayUntil != null && a.AwayFrom <= today && a.AwayUntil >= today)
                 && db.Qualifications.Any(q => q.AssessorId == a.Id && q.Kind == "iqa"))
             .Select(a => new
             {

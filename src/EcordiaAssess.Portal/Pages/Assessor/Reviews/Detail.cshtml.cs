@@ -5,17 +5,20 @@ using Microsoft.AspNetCore.Mvc;
 namespace EcordiaAssess.Portal.Pages.Assessor.Reviews;
 
 /// <summary>An IQA's view of a dispute they've been asked to review (spec 11).</summary>
-public sealed class ReviewModel(AssessDb db, DisputeService disputes, SettingsService settings) : AssessorPage(db)
+public sealed class ReviewModel(AssessDb db, DisputeService disputes, SettingsService settings, MessagingService messaging) : AssessorPage(db)
 {
     public ReviewCase Case { get; private set; } = null!;
     public int DecideDays { get; private set; }
     public string? PostedDecision { get; private set; }
     public string? PostedReasons { get; private set; }
+    /// <summary>The booking's messages, names hidden (section 11.7). Read only: the IQA can't message either side.</summary>
+    public List<(string Who, DateTime Utc, string Text)> Thread { get; private set; } = [];
 
     private async Task LoadCaseAsync(Guid id, CancellationToken ct)
     {
         Case = await disputes.CaseAsync(Session.Actor, id, ct);
         DecideDays = await settings.IntAsync(SettingsService.ReviewerDecideDays, 5, ct);
+        Thread = await messaging.ThreadForReviewerAsync(Case.Booking.Id, ct);
     }
 
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)

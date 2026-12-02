@@ -4,8 +4,14 @@
 <p><a href="/Centre/Search">← Find an assessor</a></p>
 <div class="head">
     <div><h1>@a.DisplayName</h1>@if (a.Headline is { } h) { <p class="muted">@h</p> }</div>
-    <div class="actions">@if (Model.Bookable) { <a class="btn primary" href="/Centre/Request/@a.Id">Request a quote</a> } <partial name="_FavouriteButton" model="(a.Id, Model.Favourite)" /></div>
+    <div class="actions">@if (Model.Bookable && Model.Blocked is not { Status: "active" } && Model.Removed is not { Status: "active" }) { <a class="btn primary" href="/Centre/Request/@a.Id">Request a quote</a> }
+        @if (Model.CanMessage && Model.Blocked is not { Status: "active" } && Model.Removed is not { Status: "active" } && (Model.Bookable || Model.GeneralId is not null)) { <a class="btn" href="/Centre/Enquiry?ids=@a.Id">Send an enquiry</a> }
+        @if (Model.GeneralId is { } gid) { <a class="btn" href="/Centre/Messages/@gid">Messages</a> }
+        <partial name="_FavouriteButton" model="(a.Id, Model.Favourite)" /></div>
 </div>
+@if (a.IsAway(Uk.Today(DateTime.UtcNow))) { <div class="note"><strong>Away until @a.AwayUntil?.ToString("dddd d MMMM yyyy").</strong>@if (a.AwayMessage is { } am) { <text> "@am"</text> }</div> }
+@if (Model.Blocked is { Status: "active" }) { <div class="note">This assessor isn't taking enquiries or requests from your centre.</div> }
+@if (Model.Removed is { } rmv) { <div class="note">@(rmv.Status == "pending" ? "Your centre will remove this assessor when all your bookings with them close." : "Your centre removed this assessor: they can't message you and don't show in your searches.")</div> }
 @if (!Model.Bookable) { <div class="note">This assessor isn't taking bookings at the moment.@(Model.Favourite ? " They stay on your favourites, so you can book them when they're back." : "")</div> }
 <div class="grid cols-2">
 <section class="panel">
@@ -20,6 +26,7 @@
         @if (a.Availability is { } av) { <dt>Availability</dt><dd>@av</dd> }
         @if (a.Capacity is { } cap) { <dt>Takes on</dt><dd>Up to @cap bookings at once</dd> }
         <dt>Jobs done</dt><dd>@Model.Card.Completed</dd>
+        @if (a.ReplyMedianHours is { } rh && a.ReplyConversations >= Model.ReplyMin) { <dt>Messages</dt><dd>@MessageRules.ReplyTimeText(rh)</dd> }
     </dl>
     <h3 style="margin-top:12px">Contact</h3>
     @if (Model.ContactShared) { <p>@(a.Phone ?? "")@if (a.Phone is not null) { <br /> }<a href="mailto:@(a.ContactEmail ?? Model.Email)">@(a.ContactEmail ?? Model.Email)</a></p> }
@@ -67,6 +74,12 @@
         <p>Checked their certificates and documents yourself? Confirm it. The first centre to do so makes them Verified for other centres; later confirmations are counted.</p>
         <form method="post" asp-page-handler="Verify" asp-route-id="@a.Id"><button class="btn primary" type="submit" data-confirm="Confirm your centre has checked this assessor's credentials?">I've checked their credentials</button></form>
     }
+    @if (Model.CanMessage)
+    {
+        <h3 style="margin-top:12px">Removing this assessor</h3>
+        @if (Model.Removed is not null) { <form method="post" asp-page-handler="Restore" asp-route-id="@a.Id"><button class="btn" type="submit">@(Model.Removed.Status == "pending" ? "Don't remove after all" : "Restore this assessor")</button></form> }
+        else { <form method="post" asp-page-handler="Remove" asp-route-id="@a.Id"><p class="small">They won't be able to message your centre and won't show in your searches; conversations become read-only and both sides keep them. You can restore them at any time.</p><button class="btn danger" type="submit" data-confirm="Remove @a.DisplayName?">@(Model.OpenBookings ? "Remove when all bookings close" : "Remove this assessor")</button></form> }
+    }
     <details style="margin-top:12px"><summary>Report a problem with this assessor</summary>
         <form method="post" asp-page-handler="Report" asp-route-id="@a.Id">
             <label class="field"><span>What's it about</span><select name="reason">@foreach (var r in CentreService.ProblemReasons) { <option value="@r.Key">@r.Label</option> }</select></label>
@@ -83,3 +96,5 @@
         @foreach (var c in Model.Comments) { <p><span class="stars" aria-label="@c.Stars out of 5">@BookingView.Stars(c.Stars)</span> @c.Comment <span class="muted small">@c.CreatedUtc.ToLocalTime().ToString("MMM yyyy")</span></p> }
     </section>
 }
+
+<partial name="_ButtonHelp" model="Model.ButtonHelp()" />

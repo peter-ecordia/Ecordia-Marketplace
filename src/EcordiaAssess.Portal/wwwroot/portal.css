@@ -359,3 +359,35 @@ form.inline { display: inline; margin: 0; }
 .btn.fav.on { border-color: var(--accent); }
 .btn.fav span[aria-hidden] { color: var(--accent); }
 .chip.fav-chip { margin-left: 8px; vertical-align: middle; font-size: 0.8rem; background: var(--accent-soft); color: var(--ink); }
+
+/* Messaging (section 11). Colours come from the variables above, so light and dark both meet WCAG 2.2 AA. */
+.badge { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent-fill); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700; line-height: 22px; text-align: center; }
+.badge[hidden] { display: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs a { display: inline-flex; align-items: center; min-height: 32px; padding: 3px 12px; border: 2px solid var(--field-line); border-radius: 999px; color: var(--ink); text-decoration: none; }
+.tabs a[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.inbox { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.inbox li + li { border-top: 1px solid var(--line); }
+.inbox a { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; color: var(--ink); text-decoration: none; min-height: 44px; }
+.inbox a:hover { background: var(--row-hover); }
+.inbox li.unread a { border-left: 4px solid var(--accent); padding-left: 10px; }
+.inbox-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.inbox-top .small { margin-left: auto; }
+.inbox-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; max-width: 760px; }
+.msg.mine { align-self: flex-end; border-color: var(--accent); background: var(--accent-soft); }
+.msg.system { border-style: dashed; }
+.msg.event { align-self: center; background: transparent; border: none; text-align: center; padding: 2px 8px; font-size: 0.9rem; }
+.msg-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
+.msg-body, .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg .seen { margin: 4px 0 0; text-align: right; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 6px; }
+.attachments { margin: 6px 0 0; padding-left: 18px; }
+.inline-details > summary { cursor: pointer; color: var(--accent); min-height: 24px; display: inline-flex; align-items: center; }
+.inline-details[open] { flex-basis: 100%; }
+.note.warn { background: var(--warn-bg); border: 1px solid var(--warn); }
+.send-box textarea { width: 100%; }
+.enquiry-pick { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 600; }
+.enquiry-pick input { width: 22px; height: 22px; }
+.reply-time { font-size: 0.85rem; }

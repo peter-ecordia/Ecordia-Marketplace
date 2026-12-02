@@ -104,6 +104,24 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
   to the centre (the whole team sees it, with who added each), only that centre can see it and the assessor isn't told.
   Favourites page, a dashboard card, a Favourites only search filter, and `/v1/centre/favourites` plus
   `favourites=true` / `favourite` on `/v1/assessors` in the partner API. Favourites not taking bookings stay on the list.
+- **Messaging (build plan v3 section 11, DB 006):** only centres start conversations (an enquiry, or a booking
+  request); assessors reply; IQA reviewers can't message either side. One general thread per centre and assessor, and
+  one per booking that shows the booking's steps among the messages. Enquiries to one assessor or up to 10 at once
+  (each private; tick Choose for an enquiry in search), turned into a booking request without retyping. A centre's
+  inbox is shared by its admins and the bookers an admin allows (Team page); each message shows who sent it. Unread
+  counts in the menu and on dashboards, live updates, read receipts (with who at the centre saw it), attachments (PDF,
+  images, Word, Excel; 10 MB; virus-checked), reminders for learner data and, before a first booking, contact details
+  or links (the message still sends; the flag is kept). No deleting; edits for 5 minutes with every version kept.
+  Alerts: email after 5 minutes unread (at most one per conversation every 15 minutes, reply by email from the
+  registered address, quoted text cut off), browser push, each person's choice of instant / hourly / daily / off and
+  quiet hours (Alerts page). Mute; report to Ecordia (Platform › Message reports: no action, warn, suspend). Remove an
+  assessor / block a centre: read-only both sides, waits while bookings are open. Export as PDF. Away status with an
+  automatic reply (once per conversation for each away status saved) and an optional pause from peer reviews.
+  "Usually replies within X hours" (median working hours over 90 days, shown after 5 replies) on profiles, cards and as
+  a search filter. Messages API (`/v1/conversations`, `/v1/conversations/{id}/messages`, `/v1/messages/{id}`, reports,
+  `/v1/enquiries`, `/v1/blocks`, `/v1/attachments`, `/v1/notification-preferences`, WebSocket `/v1/live`) and webhooks
+  `message.created`, `message.edited`, `message.read`, `conversation.removed` / `blocked` / `restored`. All limits on
+  Platform › Prices and fees › Messaging. Kept 6 years after the last message or booking between a pair.
 - **Revenue (spec 7):** listing subscriptions and the booking fee (higher of a percentage or a minimum, on top of the
   quote, plus VAT).
 - **Data protection (spec 8), keeping work on the platform (spec 9):** contact details hidden until a booking is
@@ -158,6 +176,16 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
     First run: 924 standards and 146,607 learning aims in about 30 seconds. Development copies add the practice feeds
     (`AlsoUrl`) so the tests keep their cases. The worker has `Registers:Enabled` on.
 
+13. **Messaging decisions taken as the build plan suggests (section 11, 2 Dec 2026):** alert emails include the
+    message text, with a centre setting to leave it out (Centre settings); the booking thread goes to the peer-review
+    IQA with names taken out (text as written); messages kept 6 years after the last message or booking between a
+    pair, then deleted by the jobs; non-circumvention 12 months from first contact. All are settings.
+14. **Messaging details I chose:** "unread" for a centre is shared (anyone with messaging reading it clears it for
+    the centre; each reader is still recorded for the receipt); automatic replies send no alerts; email alerts wait 5
+    minutes, push goes on the next jobs run; the average reply time counts conversations the assessor replied to; with
+    no ClamAV server set up, attachments get type and test-virus checks only and are marked as such (not
+    "virus-scanned"); the e-portfolio API writes as a named staff member (`staff_email`) who must be allowed to message.
+
 ## Not built yet
 
 | What | Why / next step |
@@ -167,5 +195,9 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
 | Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
 | Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |
 | Monthly statements for assessors' payouts, IR35 wording, final terms | Legal text to write. |
+| Messaging set-up for live | A ClamAV server (`Messaging:ClamAvHost`), VAPID keys for push (`Messaging:PushPublicKey` / `PushPrivateKey`; development makes its own), SendGrid Inbound Parse for replies by email (MX for `Messaging:ReplyDomain` to `/email/inbound?key=…`). |
+| Message alerts in the Ecordiapp app | **[Waiting for Ecordia]** Ecordia's app would show them from the Messages API and webhooks; no change to the PWA for now. |
+| Online Safety Act check, messaging acceptable use wording | The terms page lists the points; the legal text and the risk assessment are still to write. |
+| Website section about messaging (plan section 15) | Marketing site copy when it goes live. |
 | Phone app | The portal works on phones; no separate app. |
 | Guides | Freshdesk guides when it goes live (guides-go-live). |

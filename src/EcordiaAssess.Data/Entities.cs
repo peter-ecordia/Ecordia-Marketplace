@@ -61,6 +61,8 @@ public sealed class Centre
     public DateTime? FreeBookingsUntil { get; set; }
     public DateTime? MarketplaceTermsAcceptedUtc { get; set; }
     public DateTime? SuspendedUtc { get; set; }
+    /// <summary>database/006: alert emails about this centre's conversations include the message text.</summary>
+    public bool AlertsIncludeText { get; set; } = true;
     public DateTime CreatedUtc { get; set; }
 }
 
@@ -77,6 +79,8 @@ public sealed class CentreUser
     public Guid AccountId { get; set; }
     public string Role { get; set; } = CentreRoles.Booker;
     public string Status { get; set; } = "active";
+    /// <summary>database/006: may message assessors (centre admins choose; admins always can).</summary>
+    public bool CanMessage { get; set; } = true;
     public DateTime CreatedUtc { get; set; }
 }
 
@@ -150,8 +154,17 @@ public sealed class Assessor
     public string? CardFingerprint { get; set; }
     public DateTime? TermStartUtc { get; set; }
     public DateTime? FirstPaidUtc { get; set; }
+    /// <summary>database/006: away status (dates inclusive, UK) and average reply time (median working hours).</summary>
+    public DateOnly? AwayFrom { get; set; }
+    public DateOnly? AwayUntil { get; set; }
+    public string? AwayMessage { get; set; }
+    public bool AwayPausesReviews { get; set; }
+    public decimal? ReplyMedianHours { get; set; }
+    public int ReplyConversations { get; set; }
+    public DateTime? ReplyStatsUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
 
+    public bool IsAway(DateOnly today) => AwayFrom is { } f && AwayUntil is { } u && today >= f && today <= u;
     public bool VatRegistered => !string.IsNullOrWhiteSpace(VatNumber);
     public decimal VatRate => VatRegistered ? Core.Money.VatRate : 0m;
     public double? Rating => RatingCount == 0 ? null : Math.Round((double)RatingTotal / RatingCount, 1);
@@ -681,4 +694,169 @@ public sealed class CentreFavourite
     public Guid AssessorId { get; set; }
     public Guid? AddedByAccountId { get; set; }
     public DateTime AddedUtc { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Messaging (database/006, build plan v3 section 11)
+// ---------------------------------------------------------------------------------------------------------------
+
+public sealed class Conversation
+{
+    public Guid Id { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    /// <summary>'general' (one per centre-assessor pair) or 'booking' (one per booking).</summary>
+    public string Kind { get; set; } = "general";
+    public Guid? BookingId { get; set; }
+    public Guid? OpenedByAccountId { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? LastMessageUtc { get; set; }
+    public DateTime? FirstCentreMessageUtc { get; set; }
+    public DateTime? FirstReplyUtc { get; set; }
+    public DateTime? AutoReplySentUtc { get; set; }
+}
+
+public sealed class Message
+{
+    public Guid Id { get; set; }
+    public long Seq { get; set; }
+    public Guid ConversationId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    /// <summary>'centre', 'assessor' or 'system' (an away auto-reply).</summary>
+    public string SenderType { get; set; } = "";
+    public Guid? SenderAccountId { get; set; }
+    public string? SenderName { get; set; }
+    /// <summary>'message', 'enquiry' (a pre-booking enquiry) or 'auto_reply'.</summary>
+    public string Kind { get; set; } = "message";
+    public string Body { get; set; } = "";
+    /// <summary>'web', 'email' (reply by email), 'api' (a partner e-portfolio) or 'app'.</summary>
+    public string SentVia { get; set; } = "web";
+    public Guid? EnquiryBatchId { get; set; }
+    public bool OffPlatformFlag { get; set; }
+    public bool LearnerDataPromptShown { get; set; }
+    public DateTime? EditedUtc { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class MessageEdit
+{
+    public Guid Id { get; set; }
+    public Guid MessageId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public string PreviousBody { get; set; } = "";
+    public DateTime EditedUtc { get; set; }
+}
+
+public sealed class MessageAttachment
+{
+    public Guid Id { get; set; }
+    public Guid MessageId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public Guid FileId { get; set; }
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public int Size { get; set; }
+    /// <summary>'clean' (a virus scanner passed it) or 'basic_check' (no scanner set up: type and test-virus checks only).</summary>
+    public string ScanStatus { get; set; } = "clean";
+    public DateTime ScannedUtc { get; set; }
+}
+
+public sealed class MessageRead
+{
+    public Guid MessageId { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public string Side { get; set; } = "";
+    public string? ReaderName { get; set; }
+    public DateTime ReadUtc { get; set; }
+}
+
+public sealed class EnquiryBatch
+{
+    public Guid Id { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid? SentByAccountId { get; set; }
+    public int AssessorCount { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class ConversationBlock
+{
+    public Guid Id { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    /// <summary>'centre' (the centre removed the assessor) or 'assessor' (the assessor blocked the centre).</summary>
+    public string BlockedBy { get; set; } = "";
+    public Guid? AccountId { get; set; }
+    public string? ByName { get; set; }
+    /// <summary>'pending' (waits for open bookings to close), 'active' or 'lifted'.</summary>
+    public string Status { get; set; } = "active";
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? ActiveUtc { get; set; }
+    public DateTime? LiftedUtc { get; set; }
+}
+
+public sealed class ConversationMute
+{
+    public Guid ConversationId { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class MessageReport
+{
+    public Guid Id { get; set; }
+    public Guid MessageId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public Guid? ReportedByAccountId { get; set; }
+    public string ReportedBySide { get; set; } = "";
+    public string? ReportedByName { get; set; }
+    public string Reason { get; set; } = "";
+    public string? Detail { get; set; }
+    public string Status { get; set; } = "open";
+    public string? Outcome { get; set; }
+    public string? OutcomeNote { get; set; }
+    public string? HandledBy { get; set; }
+    public DateTime? HandledUtc { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class NotificationPreference
+{
+    public Guid AccountId { get; set; }
+    public string Channel { get; set; } = "email";
+    public string Frequency { get; set; } = "instant";
+    public TimeOnly? QuietFrom { get; set; }
+    public TimeOnly? QuietUntil { get; set; }
+    public DateTime? LastDigestUtc { get; set; }
+}
+
+public sealed class MessageAlert
+{
+    public Guid ConversationId { get; set; }
+    public Guid AccountId { get; set; }
+    public string Channel { get; set; } = "email";
+    public long CoveredSeq { get; set; }
+    public DateTime LastSentUtc { get; set; }
+    public string? ReplyToken { get; set; }
+}
+
+public sealed class PushSubscriptionRow
+{
+    public Guid Id { get; set; }
+    public Guid AccountId { get; set; }
+    public string Endpoint { get; set; } = "";
+    public string P256dh { get; set; } = "";
+    public string Auth { get; set; } = "";
+    public string? UserAgent { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? LastErrorUtc { get; set; }
+    public DateTime? RemovedUtc { get; set; }
 }

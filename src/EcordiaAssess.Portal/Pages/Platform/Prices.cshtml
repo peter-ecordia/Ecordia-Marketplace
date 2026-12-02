@@ -43,3 +43,14 @@
         <button class="btn primary" type="submit">Save peer review settings</button>
     </form>
 </section>
+<section class="panel" id="messaging">
+    <h2>Messaging</h2>
+    <p class="muted small">Limits for messages between centres and assessors. Message reports are on <a href="/Platform/MessageReports">Message reports</a>.</p>
+    <form method="post" asp-page-handler="Messaging" novalidate>
+        @foreach (var m in PlatformService.MessagingSettings)
+        {
+            <label class="field"><span>@m.Label</span><input name="values[@m.Key]" type="number" min="@m.Min" max="@m.Max" value="@Model.Messaging[m.Key]" /></label>
+        }
+        <button class="btn primary" type="submit">Save messaging settings</button>
+    </form>
+</section>

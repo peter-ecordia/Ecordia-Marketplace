@@ -32,7 +32,26 @@ public sealed class AssessJobs(IServiceScopeFactory scopes, IHttpClientFactory h
         }, ct);
         await StepAsync("reminders", RemindersAsync, ct);
         await StepAsync("registers", (sp, c) => sp.GetRequiredService<RegisterSyncService>().RunDueAsync(c), ct);
+        await StepAsync("messages", MessagesAsync, ct);
     }
+
+    private static DateTime _statsRunUtc, _retentionRunUtc;
+
+    /// <summary>
+    /// Messaging (section 11): alert emails, push and round-ups; removals and blocks that waited for bookings to close;
+    /// average reply times (hourly); deleting conversations past the keeping period (daily).
+    /// </summary>
+    private static async Task MessagesAsync(IServiceProvider sp, CancellationToken ct)
+    {
+        var messaging = sp.GetRequiredService<MessagingService>();
+        await messaging.ActivateWaitingBlocksAsync(ct);
+        await messaging.SendAlertsAsync(ct);
+        if (DateTime.UtcNow - _statsRunUtc > TimeSpan.FromHours(1)) { await messaging.RefreshReplyStatsAsync(ct); _statsRunUtc = DateTime.UtcNow; }
+        if (DateTime.UtcNow - _retentionRunUtc > TimeSpan.FromHours(24)) { await messaging.ApplyRetentionAsync(ct); _retentionRunUtc = DateTime.UtcNow; }
+    }
+
+    /// <summary>For a development copy's "run the jobs now" (tests): reply times straight away.</summary>
+    public static void RefreshStatsNextRun() => _statsRunUtc = DateTime.MinValue;
 
     private async Task StepAsync(string name, Func<IServiceProvider, CancellationToken, Task> step, CancellationToken ct)
     {

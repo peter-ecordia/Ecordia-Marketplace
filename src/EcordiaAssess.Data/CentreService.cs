@@ -6,7 +6,9 @@ namespace EcordiaAssess.Data;
 public sealed record CentreSignUp(string Email, string FirstName, string LastName, string CentreName, string Kind, string? Ukprn, string? Postcode, bool AcceptTerms);
 
 /// <summary>FavouritesOf: only that centre's favourites.</summary>
-public sealed record SearchFilter(string? Kind, string? Code, string? Text, string? Mode, bool VerifiedOnly, int? MaxHourlyPence, string Sort = "rating", Guid? FavouritesOf = null);
+/// <summary>ForCentre: hides assessors that centre has removed (11.6). ReplyWithinHours: average reply time filter (11.9).</summary>
+public sealed record SearchFilter(string? Kind, string? Code, string? Text, string? Mode, bool VerifiedOnly, int? MaxHourlyPence, string Sort = "rating", Guid? FavouritesOf = null,
+    Guid? ForCentre = null, int? ReplyWithinHours = null);
 
 public sealed record FavouriteView(AssessorCard Card, bool Bookable, string? AddedBy, DateTime AddedUtc);
 
@@ -66,6 +68,17 @@ public sealed class CentreService(AssessDb db, Notifier notify)
         await notify.SendAsync(address, $"You've been added to {centre.Name} on Ecordia Assess",
             $"<p>{EmailHtml.E(by.Name)} added you to <strong>{EmailHtml.E(centre.Name)}</strong> on Ecordia Assess, the freelance assessor marketplace, as {(role == CentreRoles.Admin ? "an admin" : "a booker")}.</p><p>Sign in with this email address: we'll email you a link, there's no password.</p>",
             null, null, ct);
+    }
+
+    /// <summary>Centre admins choose which staff can message assessors (3.3, 11.3). Admins always can.</summary>
+    public async Task SetCanMessageAsync(Guid centreId, Guid centreUserId, bool on, Actor by, CancellationToken ct)
+    {
+        var u = await db.CentreUsers.FirstOrDefaultAsync(x => x.Id == centreUserId && x.CentreId == centreId && x.Status == "active", ct) ?? throw ApiProblem.NotFound("That person");
+        if (u.Role == CentreRoles.Admin) throw ApiProblem.Conflict("Admins can always message assessors.");
+        if (u.CanMessage == on) return;
+        u.CanMessage = on;
+        Audit.Add(db, "centre", by.Name, on ? "centre.messaging_given" : "centre.messaging_taken", "account", u.AccountId.ToString());
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task RemovePersonAsync(Guid centreId, Guid centreUserId, Actor by, CancellationToken ct)
@@ -199,6 +212,12 @@ public sealed class CentreService(AssessDb db, Notifier notify)
     {
         var q = Bookable(db.Assessors.AsNoTracking());
         if (f.FavouritesOf is { } centre) q = q.Where(a => db.CentreFavourites.Any(x => x.CentreId == centre && x.AssessorId == a.Id));
+        if (f.ForCentre is { } forCentre) q = q.Where(a => !db.ConversationBlocks.Any(x => x.CentreId == forCentre && x.AssessorId == a.Id && x.BlockedBy == "centre" && x.Status == "active"));
+        if (f.ReplyWithinHours is { } within)
+        {
+            var min = await db.Settings.AsNoTracking().Where(s => s.Key == MessagingService.ReplyMin).Select(s => s.Value).FirstOrDefaultAsync(ct) is { } v && int.TryParse(v, out var n) ? n : 5;
+            q = q.Where(a => a.ReplyMedianHours != null && a.ReplyMedianHours <= within && a.ReplyConversations >= min);
+        }
         if (f.Kind is "aim" or "standard" && !string.IsNullOrWhiteSpace(f.Code))
             q = q.Where(a => db.AssessorSkills.Any(s => s.AssessorId == a.Id && s.Kind == f.Kind && s.Code == f.Code));
         if (!string.IsNullOrWhiteSpace(f.Text))

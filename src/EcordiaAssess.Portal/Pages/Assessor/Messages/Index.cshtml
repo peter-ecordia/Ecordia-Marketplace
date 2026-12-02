@@ -1,0 +1,14 @@
+@page
+@model AssessorInboxModel
+@{ ViewData["Title"] = "Messages"; var a = Model.Assessor!; var today = Uk.Today(DateTime.UtcNow); }
+<div class="head"><h1>Messages</h1><div class="actions"><a class="btn" href="/Assessor/Away">@(a.AwayUntil is { } u && u >= today ? "Change your away status" : "Set an away status")</a><a class="btn" href="/Alerts">Alert settings</a></div></div>
+<p class="muted">Your marketplace inbox for every centre. Centres start conversations with an enquiry or a booking request; you reply here. This is separate from messages inside any centre's own e-portfolio accounts you've linked.</p>
+@if (a.AwayUntil is { } until && until >= today)
+{
+    <div class="note">@(a.IsAway(today) ? "You're away" : $"You'll be away from {a.AwayFrom:d MMMM}") until @until.ToString("d MMMM yyyy"). Centres see it on your profile and in search, and anyone who messages you then gets your automatic reply.</div>
+}
+@if (a.ReplyMedianHours is { } h && a.ReplyConversations >= Model.ReplyMin)
+{
+    <p class="small">Centres see: <strong>@MessageRules.ReplyTimeText(h)</strong> (your median first reply, in working hours, over the last @Model.ReplyDays days).</p>
+}
+<partial name="_Inbox" model="Model" />

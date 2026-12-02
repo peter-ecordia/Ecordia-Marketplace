@@ -1,0 +1,88 @@
+@model ThreadPageBase
+@{
+    var v = Model.View;
+    var me = Model.IsCentre ? "centre" : "assessor";
+}
+@foreach (var i in v.Items)
+{
+    if (i.Event is { } e)
+    {
+        <li class="msg event"><span class="muted small">@Uk.Local(e.CreatedUtc).ToString("d MMM yyyy, HH:mm") · Booking step</span><br />@e.Text</li>
+        continue;
+    }
+    var m = i.Message!;
+    var cls = m.SenderType == "system" ? "system" : m.SenderType == me ? "mine" : "theirs";
+    var who = m.SenderType switch
+    {
+        "system" => "Automatic reply",
+        "assessor" => v.Assessor.DisplayName,
+        _ => Model.IsCentre ? (m.SenderAccountId == Model.Session.AccountId ? $"You ({m.SenderName})" : m.SenderName ?? v.Centre.Name) : $"{m.SenderName} · {v.Centre.Name}",
+    };
+    <li class="msg @cls" id="m-@m.Id">
+        <div class="msg-head">
+            <strong>@who</strong>
+            <span class="muted small">@Uk.Local(m.CreatedUtc).ToString("d MMM yyyy, HH:mm")</span>
+            @if (m.Kind == "enquiry") { <span class="chip info">Enquiry</span> }
+            @if (m.EditedUtc is not null) { <span class="chip muted">edited</span> }
+            @if (m.SentVia == "email") { <span class="chip muted">by email</span> }
+            @if (m.SentVia == "api") { <span class="chip muted">from the e-portfolio</span> }
+        </div>
+        <div class="msg-body">@m.Body</div>
+        @if (i.Attachments.Count > 0)
+        {
+            <ul class="attachments">
+                @foreach (var a in i.Attachments)
+                {
+                    <li><a href="/files/message/@a.Id" target="_blank" rel="noopener">@a.FileName</a> <span class="muted small">(@(a.Size < 1024 * 1024 ? $"{Math.Max(1, a.Size / 1024)} KB" : $"{a.Size / 1048576.0:0.0} MB")@(a.ScanStatus == "clean" ? ", virus-scanned" : ""))</span></li>
+                }
+            </ul>
+        }
+        @if (cls == "mine")
+        {
+            <p class="seen small">@if (i.SeenByOtherSide is { } s) { <text>Seen@(s.Side == "centre" ? $" by {s.ReaderName}" : "") @Uk.Local(s.ReadUtc).ToString("d MMM, HH:mm")</text> } else { <span class="muted">Not seen yet</span> }</p>
+        }
+        <div class="msg-actions">
+            @if (Model.IsCentre && m.Kind == "enquiry" && m.CentreId == v.Centre.Id)
+            {
+                <a class="btn small" href="/Centre/Request/@m.AssessorId?enquiry=@m.Id">Turn into a booking request</a>
+            }
+            @if (i.CanEdit)
+            {
+                <details class="inline-details"><summary>Edit</summary>
+                    <form method="post" asp-page-handler="Edit" asp-route-id="@v.Conversation.Id">
+                        <input type="hidden" name="messageId" value="@m.Id" />
+                        <label class="field"><span>Edit your message</span><textarea name="body" rows="3">@m.Body</textarea></label>
+                        <button class="btn small primary" type="submit">Save the edit</button>
+                    </form>
+                </details>
+            }
+            @if (i.Edits.Count > 0)
+            {
+                <details class="inline-details"><summary>Earlier versions (@i.Edits.Count)</summary>
+                    <ol class="small">@foreach (var ed in i.Edits) { <li><span class="muted">Until @Uk.Local(ed.EditedUtc).ToString("HH:mm"):</span> <span class="pre">@ed.PreviousBody</span></li> }</ol>
+                </details>
+            }
+            @if (cls == "theirs")
+            {
+                <details class="inline-details"><summary>Report</summary>
+                    <form method="post" asp-page-handler="Report" asp-route-id="@v.Conversation.Id">
+                        <input type="hidden" name="messageId" value="@m.Id" />
+                        <fieldset><legend>Report this message to Ecordia as</legend>
+                            @foreach (var (key, label) in MessageRules.ReportReasons)
+                            {
+                                <label class="check"><input type="radio" name="reason" value="@key" /> <span>@label</span></label>
+                            }
+                        </fieldset>
+                        <label class="field"><span>Anything Ecordia should know (optional)</span><textarea name="detail" rows="2"></textarea></label>
+                        <p class="muted small">Ecordia acts on abuse and illegal content. It doesn't get involved in disagreements about work, quality or payment.</p>
+                        <button class="btn small danger" type="submit">Send the report</button>
+                    </form>
+                </details>
+            }
+        </div>
+    </li>
+}
+@if (v.Items.Count == 0)
+{
+    <li class="msg event"><span class="muted">No messages yet.</span></li>
+}

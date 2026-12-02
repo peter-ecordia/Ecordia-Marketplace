@@ -9,7 +9,7 @@ namespace EcordiaAssess.Api;
 /// The public partner API (spec 10 "API areas"): Search, Bookings, Results, and account linking. Webhooks go the
 /// other way (Data/Webhooks.cs). Learner evidence is never sent here: only ids, titles and the partner's own links.
 /// </summary>
-public static class PartnerApi
+public static partial class PartnerApi
 {
     public sealed record ConnectRequest(string Code, string ExternalCentreId);
     public sealed record EvidenceItem(string Title, string? ExternalId, string? LearnerRef, string? ViewUrl);
@@ -34,7 +34,7 @@ public static class PartnerApi
         var v1 = app.MapGroup("/v1").WithTags("Ecordia Assess");
 
         // ---- Search ----
-        v1.MapGet("/assessors", async (string? standard, string? aim, string? q, string? mode, bool? verified, int? maxHourlyPence, bool? favourites, HttpContext http, CentreService centres, CancellationToken ct) =>
+        v1.MapGet("/assessors", async (string? standard, string? aim, string? q, string? mode, bool? verified, int? maxHourlyPence, bool? favourites, int? replyWithinHours, HttpContext http, CentreService centres, CancellationToken ct) =>
         {
             // With the Ecordia-Centre header each assessor says whether they're one of that centre's favourites;
             // favourites=true (which needs the header) lists only those.
@@ -42,10 +42,11 @@ public static class PartnerApi
             var caller = await AuthAsync(http, ct, centre: forCentre);
             using var _ = caller.CentreId is { } c ? DbScope.Use(DbScope.ForCentre(c)) : null;
             var kind = standard is not null ? "standard" : aim is not null ? "aim" : null;
-            var cards = await centres.SearchAsync(new SearchFilter(kind, standard ?? aim, q, mode, verified == true, maxHourlyPence, "rating", favourites == true ? caller.CentreId : null), ct, 100);
+            var cards = await centres.SearchAsync(new SearchFilter(kind, standard ?? aim, q, mode, verified == true, maxHourlyPence, "rating", favourites == true ? caller.CentreId : null, caller.CentreId, replyWithinHours), ct, 100);
             var favs = caller.CentreId is { } id ? await centres.FavouriteIdsAsync(id, ct) : null;
-            return Results.Ok(cards.Select(x => AssessorJson(x, favs?.Contains(x.Assessor.Id))));
-        }).WithSummary("Find assessors by apprenticeship standard or learning aim, with rates, expense rates, availability, verification and ratings. Send Ecordia-Centre to mark the centre's favourites; favourites=true lists only those.");
+            var replyMin = await http.RequestServices.GetRequiredService<SettingsService>().IntAsync(MessagingService.ReplyMin, 5, ct);
+            return Results.Ok(cards.Select(x => AssessorJson(x, favs?.Contains(x.Assessor.Id), replyMin)));
+        }).WithSummary("Find assessors by apprenticeship standard or learning aim, with rates, expense rates, availability, verification and ratings. Send Ecordia-Centre to mark the centre's favourites; favourites=true lists only those. replyWithinHours keeps assessors who usually reply within that many working hours; with the header, assessors the centre removed or who blocked it are left out.");
 
         // ---- Favourites (the centre's own list, shared by its team; the assessor isn't told) ----
         v1.MapGet("/centre/favourites", async (HttpContext http, CentreService centres, CancellationToken ct) =>
@@ -176,6 +177,8 @@ public static class PartnerApi
         }).WithSummary("The assessor's decision, feedback, logged time and receipts, to put back in the learner's portfolio.");
 
         // ---- Account linking (spec 2) ----
+        MapMessaging(v1);
+
         v1.MapPost("/account-links", async (LinkRequest body, HttpContext http, PartnerService partners, CancellationToken ct) =>
         {
             var caller = await AuthAsync(http, ct, centre: false);
@@ -221,7 +224,7 @@ public static class PartnerApi
     private static object AssessorJson(AssessorCard c) => AssessorJson(c, null);
 
     /// <summary>favourite: whether the calling centre has them as a favourite (null when no centre was named).</summary>
-    private static object AssessorJson(AssessorCard c, bool? favourite)
+    private static object AssessorJson(AssessorCard c, bool? favourite, int replyMin = 5)
     {
         var a = c.Assessor;
         return new
@@ -235,6 +238,8 @@ public static class PartnerApi
             jobs_completed = c.Completed, expired_documents = c.Expired,
             skills = c.Skills.Select(s => new { kind = s.Kind, code = s.Code, title = s.Title }),
             favourite,
+            away = a.IsAway(Uk.Today(DateTime.UtcNow)) ? new { from = a.AwayFrom, until = a.AwayUntil, message = a.AwayMessage } : null,
+            reply_time = a.ReplyMedianHours is { } rh && a.ReplyConversations >= replyMin ? new { median_working_hours = rh, text = MessageRules.ReplyTimeText(rh) } : null,
         };
     }
 

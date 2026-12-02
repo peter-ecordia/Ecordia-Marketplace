@@ -24,14 +24,19 @@ const people = {
 const safe = email => email.replace(/[^A-Za-z0-9]/g, '_');
 const emailsTo = email => fs.existsSync(EMAILS) ? fs.readdirSync(EMAILS).filter(f => f.endsWith(`-${safe(email)}.html`)).sort() : [];
 
-/** Waits for a new email to this address (after `before` of them); returns its subject, link and body. */
-async function newEmail(email, before, timeout = 15_000) {
+/**
+ * Waits for a new email to this address (after `before` of them); returns its subject, link and body. With `match`,
+ * only an email it accepts counts (sign-in links, so a message alert or booking email sent by the jobs at the same
+ * moment isn't taken for one).
+ */
+async function newEmail(email, before, timeout = 15_000, match = null) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const files = emailsTo(email);
-    if (files.length > before) {
-      const text = fs.readFileSync(path.join(EMAILS, files[files.length - 1]), 'utf8');
-      return { subject: /Subject: (.*) -->/.exec(text)?.[1] ?? '', link: /Link: (.*) -->/.exec(text)?.[1] ?? null, text };
+    for (let i = files.length - 1; i >= before; i--) {
+      const text = fs.readFileSync(path.join(EMAILS, files[i]), 'utf8');
+      const mail = { subject: /Subject: (.*) -->/.exec(text)?.[1] ?? '', link: /Link: (.*) -->/.exec(text)?.[1] ?? null, replyTo: /Reply-To: (.*) -->/.exec(text)?.[1] ?? null, text };
+      if (!match || match(mail)) return mail;
     }
     await new Promise(r => setTimeout(r, 250));
   }
@@ -46,7 +51,7 @@ async function signIn(page, email, place) {
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(page.getByText('Check your email')).toBeVisible();
-  const mail = await newEmail(email, before);
+  const mail = await newEmail(email, before, 15_000, m => (m.link ?? '').includes('/SignInLink?'));
   await page.goto(mail.link);
   await page.getByRole('button', { name: 'Sign in' }).click();
   if (place && page.url().includes('/Choose')) await page.getByRole('button', { name: new RegExp(place) }).click();

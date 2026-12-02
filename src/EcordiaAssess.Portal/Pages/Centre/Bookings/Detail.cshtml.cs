@@ -9,10 +9,20 @@ namespace EcordiaAssess.Portal.Pages.Centre.Bookings;
 /// One booking, from the centre's side. Approving and paying (and quote changes and cancelling, which move money) are
 /// for the centre's admins; bookers request, add guidance, review the work and rate.
 /// </summary>
-public sealed class CentreBookingModel(AssessDb db, BookingService bookings, DisputeService disputes, IncentiveService incentives) : CentrePage(db)
+public sealed class CentreBookingModel(AssessDb db, BookingService bookings, MessagingService messaging, DisputeService disputes, IncentiveService incentives) : CentrePage(db)
 {
     public BookingView View { get; private set; } = null!;
     public Booking B => View.Booking;
+    /// <summary>The booking's own message thread (section 11.2), and its unread messages for this side.</summary>
+    public Guid? ThreadId { get; private set; }
+    public int ThreadUnread { get; private set; }
+
+    private async Task LoadThreadAsync(CancellationToken ct)
+    {
+        if (!CanMessage) return;
+        ThreadId = await messaging.BookingThreadIdAsync(B, ct);
+        ThreadUnread = await messaging.UnreadInAsync(Session.Actor, ThreadId.Value, ct);
+    }
     public bool PaymentCancelled { get; private set; }
     /// <summary>Free bookings left, not counting this one (launch incentives, spec 4).</summary>
     public int FreeBookingsLeft { get; private set; }
@@ -22,6 +32,7 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings, Dis
         var view = await BookingView.LoadAsync(Db, id, ct);
         if (view is null) return NotFound();
         View = view;
+        await LoadThreadAsync(ct);
         PaymentCancelled = payment == "cancelled";
         FreeBookingsLeft = (await incentives.FreeBookingsAsync(Centre.Id, id, ct)).Left;
         return Page();
@@ -82,7 +93,7 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings, Dis
         {
             await bookings.QueryAsync(Session.Actor, id, ground ?? "", detail ?? "", ct);
             return Back("Fix requested. The assessor has their one chance to put it right; nothing is charged meanwhile.", id);
-        }, async () => View = (await BookingView.LoadAsync(Db, id, ct))!);
+        }, async () => { View = (await BookingView.LoadAsync(Db, id, ct))!; await LoadThreadAsync(ct); });
     }
 
     public Task<IActionResult> OnPostGuidanceAsync(Guid id, string kind, string? title, IFormFile? file, CancellationToken ct) => Try(async () =>
@@ -124,7 +135,7 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings, Dis
         if (AdminOnly() is { } no) return no;
             await disputes.RaiseAsync(Session.Actor, id, statement, ct);
             return Done("Sent to peer review. An independent IQA is being picked at random; the hold stays until they decide.", null, null, null, new { id });
-        }, async () => View = (await BookingView.LoadAsync(Db, id, ct))!);
+        }, async () => { View = (await BookingView.LoadAsync(Db, id, ct))!; await LoadThreadAsync(ct); });
     }
 
     public Task<IActionResult> OnPostStatementAsync(Guid id, string? statement, CancellationToken ct)
@@ -134,7 +145,7 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings, Dis
         {
             await disputes.AddStatementAsync(Session.Actor, id, statement, ct);
             return Done("Statement added for the IQA.", null, null, null, new { id });
-        }, async () => View = (await BookingView.LoadAsync(Db, id, ct))!);
+        }, async () => { View = (await BookingView.LoadAsync(Db, id, ct))!; await LoadThreadAsync(ct); });
     }
 
     /// <summary>Why a button isn't showing ("Can't find a button?").</summary>

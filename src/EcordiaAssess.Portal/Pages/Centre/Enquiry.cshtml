@@ -1,0 +1,26 @@
+@page
+@model EnquiryModel
+@{ ViewData["Title"] = "Send an enquiry"; }
+<p><a href="/Centre/Search">← Find an assessor</a></p>
+<h1>Send an enquiry</h1>
+<p class="muted">Ask about availability or rates before raising a request. Each assessor gets it as a separate, private conversation: they don't see who else was asked. You can turn a reply into a booking request without retyping it.</p>
+@if (Model.Chosen.Count == 0)
+{
+    <div class="panel"><p>Choose up to @Model.Max assessors on <a href="/Centre/Search">Find an assessor</a> (tick <strong>Choose for an enquiry</strong> on each), or press <strong>Send an enquiry</strong> on an assessor's profile.</p></div>
+}
+else
+{
+    <form method="post" class="panel" novalidate>
+        <h2>To @Model.Chosen.Count assessor@(Model.Chosen.Count == 1 ? "" : "s")</h2>
+        <ul>
+            @foreach (var a in Model.Chosen)
+            {
+                <li><input type="hidden" name="ids" value="@a.Id" />@a.DisplayName @if (a.IsAway(Uk.Today(DateTime.UtcNow))) { <span class="chip warn">Away until @a.AwayUntil?.ToString("d MMM")</span> }</li>
+            }
+        </ul>
+        @if (Model.TooMany) { <p class="flash error" role="alert">You can ask up to @Model.Max assessors at once. Only the first @Model.Max are shown.</p> }
+        <label class="field"><span>Your enquiry</span><textarea name="body" rows="5" maxlength="8000" placeholder="Are you free in March for Level 3 Adult Care observations?">@Model.Body</textarea>
+            <span class="hint">Keep learner details out of messages: share evidence through a booking.</span></label>
+        <button class="btn primary" type="submit">Send @(Model.Chosen.Count == 1 ? "the enquiry" : $"to {Model.Chosen.Count} assessors")</button>
+    </form>
+}

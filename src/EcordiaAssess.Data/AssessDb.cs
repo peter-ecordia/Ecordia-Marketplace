@@ -127,6 +127,18 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
     public DbSet<RegisterSync> RegisterSyncs => Set<RegisterSync>();
     public DbSet<CustomSkill> CustomSkills => Set<CustomSkill>();
     public DbSet<CentreFavourite> CentreFavourites => Set<CentreFavourite>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<MessageEdit> MessageEdits => Set<MessageEdit>();
+    public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
+    public DbSet<MessageRead> MessageReads => Set<MessageRead>();
+    public DbSet<EnquiryBatch> EnquiryBatches => Set<EnquiryBatch>();
+    public DbSet<ConversationBlock> ConversationBlocks => Set<ConversationBlock>();
+    public DbSet<ConversationMute> ConversationMutes => Set<ConversationMute>();
+    public DbSet<MessageReport> MessageReports => Set<MessageReport>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<MessageAlert> MessageAlerts => Set<MessageAlert>();
+    public DbSet<PushSubscriptionRow> PushSubscriptions => Set<PushSubscriptionRow>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -192,6 +204,25 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         b.Entity<RegisterSync>().ToTable("RegisterSync");
         b.Entity<CustomSkill>().ToTable("CustomSkill");
         b.Entity<CentreFavourite>().ToTable("CentreFavourite", t => t.UseSqlOutputClause(false)).HasKey(f => new { f.CentreId, f.AssessorId });
+        // Messaging (database/006): every table but the per-person ones has the booking tables' security policy.
+        b.Entity<Assessor>().Property(a => a.ReplyMedianHours).HasPrecision(9, 2);
+        b.Entity<Conversation>().ToTable("Conversation", t => t.UseSqlOutputClause(false));
+        b.Entity<Message>(e =>
+        {
+            e.ToTable("Message", t => t.UseSqlOutputClause(false));
+            e.Property(m => m.Seq).UseIdentityColumn();
+            e.Property(m => m.Seq).Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
+        });
+        b.Entity<MessageEdit>().ToTable("MessageEdit", t => t.UseSqlOutputClause(false));
+        b.Entity<MessageAttachment>().ToTable("MessageAttachment", t => t.UseSqlOutputClause(false));
+        b.Entity<MessageRead>().ToTable("MessageRead", t => t.UseSqlOutputClause(false)).HasKey(r => new { r.MessageId, r.AccountId });
+        b.Entity<EnquiryBatch>().ToTable("EnquiryBatch", t => t.UseSqlOutputClause(false));
+        b.Entity<ConversationBlock>().ToTable("ConversationBlock", t => t.UseSqlOutputClause(false));
+        b.Entity<ConversationMute>().ToTable("ConversationMute", t => t.UseSqlOutputClause(false)).HasKey(m => new { m.ConversationId, m.AccountId });
+        b.Entity<MessageReport>().ToTable("MessageReport", t => t.UseSqlOutputClause(false));
+        b.Entity<NotificationPreference>().ToTable("NotificationPreference").HasKey(p => new { p.AccountId, p.Channel });
+        b.Entity<MessageAlert>().ToTable("MessageAlert").HasKey(a => new { a.ConversationId, a.AccountId, a.Channel });
+        b.Entity<PushSubscriptionRow>().ToTable("PushSubscription");
 
         // The foreign keys in database/001, so EF saves rows in the right order (the entities have no navigations).
         void Fk<TDep, TPrin>(System.Linq.Expressions.Expression<Func<TDep, object?>> key) where TDep : class where TPrin : class =>
@@ -242,5 +273,18 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         Fk<CustomSkill, Assessor>(x => x.AssessorId);
         Fk<CentreFavourite, Centre>(x => x.CentreId);
         Fk<CentreFavourite, Assessor>(x => x.AssessorId);
+        Fk<Conversation, Centre>(x => x.CentreId);
+        Fk<Conversation, Assessor>(x => x.AssessorId);
+        Fk<Conversation, Booking>(x => x.BookingId);
+        Fk<Message, Conversation>(x => x.ConversationId);
+        Fk<MessageEdit, Message>(x => x.MessageId);
+        Fk<MessageAttachment, Message>(x => x.MessageId);
+        Fk<MessageAttachment, StoredFile>(x => x.FileId);
+        Fk<MessageRead, Message>(x => x.MessageId);
+        Fk<ConversationMute, Conversation>(x => x.ConversationId);
+        Fk<MessageReport, Message>(x => x.MessageId);
+        Fk<MessageAlert, Conversation>(x => x.ConversationId);
+        Fk<PushSubscriptionRow, Account>(x => x.AccountId);
+        Fk<NotificationPreference, Account>(x => x.AccountId);
     }
 }

@@ -2,13 +2,16 @@
 @model TeamModel
 @{ ViewData["Title"] = "Team"; }
 <h1>Team</h1>
-<p class="muted"><strong>Admins</strong> do everything, including approving and paying, cancelling, the team and connections. <strong>Bookers</strong> search, request quotes, add guidance, review work and rate.</p>
+<p class="muted"><strong>Admins</strong> do everything, including approving and paying, cancelling, the team and connections. <strong>Bookers</strong> search, request quotes, add guidance, review work and rate. <strong>Messages:</strong> admins always see and reply in your centre's shared inbox; choose which bookers can too.</p>
 <div class="table-wrap"><table class="data">
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Messages</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     @foreach (var (u, acc) in Model.People)
     {
         <tr><td>@acc.FullName</td><td>@acc.Email</td><td>@(u.Role == CentreRoles.Admin ? "Admin" : "Booker")</td>
+            <td>@if (u.Role == CentreRoles.Admin) { <span>Yes (admin)</span> }
+                else if (Model.IsAdmin) { <form method="post" asp-page-handler="Messaging" class="inline"><input type="hidden" name="userId" value="@u.Id" /><input type="hidden" name="on" value="@(u.CanMessage ? "false" : "true")" /><span>@(u.CanMessage ? "Yes" : "No")</span> <button class="btn small" type="submit" aria-label="@(u.CanMessage ? $"Stop {acc.FullName} messaging" : $"Let {acc.FullName} message")">@(u.CanMessage ? "Stop messaging" : "Let them message")</button></form> }
+                else { <span>@(u.CanMessage ? "Yes" : "No")</span> }</td>
             <td>@if (Model.IsAdmin && acc.Id != Model.Session.AccountId) { <form method="post" asp-page-handler="Remove" class="inline"><input type="hidden" name="userId" value="@u.Id" /><button class="btn small danger" type="submit" data-confirm="Remove @acc.FullName from the team?">Remove</button></form> }</td></tr>
     }
     </tbody>

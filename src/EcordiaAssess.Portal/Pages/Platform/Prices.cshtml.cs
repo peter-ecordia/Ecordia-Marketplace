@@ -15,6 +15,7 @@ public sealed class PricesModel(AssessDb db, PlatformService platform, SettingsS
     public int DisputeWindow { get; private set; }
     public int AcceptHours { get; private set; }
     public int DecideDays { get; private set; }
+    public Dictionary<string, int> Messaging { get; private set; } = [];
 
     public async Task OnGetAsync(CancellationToken ct)
     {
@@ -25,6 +26,7 @@ public sealed class PricesModel(AssessDb db, PlatformService platform, SettingsS
         DisputeWindow = await settings.IntAsync(SettingsService.DisputeWindowDays, 3, ct);
         AcceptHours = await settings.IntAsync(SettingsService.ReviewerAcceptHours, 48, ct);
         DecideDays = await settings.IntAsync(SettingsService.ReviewerDecideDays, 5, ct);
+        foreach (var m in PlatformService.MessagingSettings) Messaging[m.Key] = await settings.IntAsync(m.Key, m.Default, ct);
     }
 
     public Task<IActionResult> OnPostDisputesAsync(string fee, int windowDays, int acceptHours, int decideDays, CancellationToken ct) => Try(async () =>
@@ -32,6 +34,12 @@ public sealed class PricesModel(AssessDb db, PlatformService platform, SettingsS
         var pence = Money.Parse(fee) ?? throw ApiProblem.Invalid("Enter the review fee in pounds.");
         await platform.SetDisputeSettingsAsync(pence, windowDays, acceptHours, decideDays, By, ct);
         return Done("Saved. New disputes use these; disputes already open keep their fee.");
+    });
+
+    public Task<IActionResult> OnPostMessagingAsync(Dictionary<string, int> values, CancellationToken ct) => Try(async () =>
+    {
+        await platform.SetMessagingSettingsAsync(values, By, ct);
+        return Done("Messaging settings saved. They apply from now on.", "/Platform/Prices#messaging", "See the messaging settings");
     });
 
     public Task<IActionResult> OnPostPricesAsync(Dictionary<string, string?> prices, CancellationToken ct) => Try(async () =>

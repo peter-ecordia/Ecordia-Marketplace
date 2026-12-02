@@ -31,6 +31,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 app.Use(async (http, next) =>
 {
     http.Response.Headers.XContentTypeOptions = "nosniff";

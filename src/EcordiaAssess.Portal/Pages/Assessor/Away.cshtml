@@ -1,0 +1,30 @@
+@page
+@model AwayModel
+@{ ViewData["Title"] = "Away status"; var a = Model.Assessor; var today = Uk.Today(DateTime.UtcNow); }
+<p><a href="/Assessor/Messages">← Messages</a></p>
+<h1>Away status</h1>
+<p class="muted">While you're away, centres see it on your profile and in search, and anyone who messages you gets an automatic reply with your message. You can still sign in and reply.</p>
+@if (a.AwayUntil is { } u && u >= today)
+{
+    <div class="note">@(a.IsAway(today) ? "You're away" : $"You'll be away from {a.AwayFrom:dddd d MMMM}") until @u.ToString("dddd d MMMM yyyy").@(a.AwayPausesReviews ? " You're paused for peer reviews too." : "")</div>
+}
+<form method="post" class="panel" novalidate>
+    <div class="grid cols-2">
+        <label class="field"><span>First day away</span><input type="date" name="from" value="@(a.AwayFrom?.ToString("yyyy-MM-dd"))" /></label>
+        <label class="field"><span>Last day away</span><input type="date" name="until" value="@(a.AwayUntil?.ToString("yyyy-MM-dd"))" /></label>
+    </div>
+    <label class="field"><span>Message for centres (optional)</span><textarea name="message" rows="3" maxlength="500">@a.AwayMessage</textarea>
+        <span class="hint">For example "On leave; I'll reply when I'm back. For urgent bookings try another assessor." Up to 500 characters.</span></label>
+    @if (a.ReviewsDisputes)
+    {
+        <label class="check"><input type="checkbox" name="pauseReviews" value="true" checked="@a.AwayPausesReviews" /> <span>Pause me in the IQA Pool for the same dates, so I'm not picked for peer reviews</span></label>
+    }
+    <div class="actions">
+        <button class="btn primary" type="submit">Save away status</button>
+        @if (a.AwayFrom is not null) { <button class="btn" type="submit" asp-page-handler="Clear">I'm not away</button> }
+    </div>
+</form>
+@if (!a.ReviewsDisputes)
+{
+    <partial name="_ButtonHelp" model="@(new[] { "Pause for peer reviews: shown when you've opted in to reviewing disputes as an IQA (Peer reviews)." })" />
+}

@@ -1,5 +1,10 @@
 @page
-@{ ViewData["Title"] = "Marketplace terms"; }
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Marketplace terms";
+    var months = await Settings.IntAsync(MessagingService.NonCircumventionMonths, 12);
+    var years = await Settings.IntAsync(MessagingService.RetentionYears, 6);
+}
 <article class="legal">
     <h1>Marketplace terms (draft)</h1>
     <div class="note" role="note"><strong>Draft for legal review.</strong> These are the points the outline spec says the terms must cover. The full wording is still to be written.</div>
@@ -14,7 +19,15 @@
     <h2>Cancellations</h2>
     <p>If the centre cancels before the assessor starts, the hold is released in full. If it cancels after work has started, the assessor is paid for time and expenses so far.</p>
     <h2>Keeping work on the platform</h2>
-    <p>Contact details stay hidden until a booking is confirmed. Centres and assessors who meet through Ecordia Assess agree not to arrange work with each other outside it for 12 months.</p>
+    <p>Contact details stay hidden until a booking is confirmed. Centres and assessors who meet through Ecordia Assess agree not to arrange work with each other outside it for @months months from their first contact on the platform (their first message, enquiry or booking request). Payment protection, evidence access and the dispute process only apply to work booked through the marketplace. Before a pair's first booking, Ecordia Assess reminds the sender when a message seems to contain an email address, phone number or link, and keeps a record that it did; the message is still sent.</p>
+    <h2 id="messaging">Messaging</h2>
+    <p>Centres start conversations, with an enquiry or a booking request; assessors reply. A centre's messages are shared by the staff its admins allow to message, and each message shows who sent it. IQA reviewers can't message either side.</p>
+    <p><strong>Acceptable use.</strong> Messages are for arranging and carrying out assessment work. Don't send abusive, threatening, discriminatory or illegal content, spam, or anything meant to take the work off the platform. Learner evidence and learners' personal details belong in the booking's evidence access, not in messages; Ecordia Assess reminds the sender when a message looks like it contains learner data.</p>
+    <p><strong>Nothing is deleted.</strong> Messages can't be deleted. The sender can edit a message for a few minutes after sending; it is then marked as edited and the earlier version is kept. Every message, edit, read receipt, report, removal and block is kept with its time, and either side can export a conversation as a PDF.</p>
+    <p><strong>Reporting and moderation.</strong> Either side can report a message as abusive, threatening or illegal. Ecordia reviews reports and can warn or suspend an account. Ecordia doesn't take part in disagreements about the work, quality or payment; those go through the dispute process. Ecordia checks its duties under the Online Safety Act 2023 for user-to-user messaging and keeps that check up to date.</p>
+    <p><strong>Removing and blocking.</strong> A centre can remove an assessor and an assessor can block a centre. Either makes their conversations read-only for both sides, who each keep a copy. Neither can be done while a booking, review window, fix period or peer review is open between them; it then takes effect when they have all closed.</p>
+    <p><strong>Disputes.</strong> When an outcome goes to peer review, the IQA reviewer sees the booking's messages with the centre's and assessor's names taken out.</p>
+    <p><strong>Alerts and privacy.</strong> New messages are shown in the app and can be sent as email and push alerts, which each person can set to instant, hourly, daily or off, with quiet hours. Email alerts include the message text unless the centre turns that off. Replies by email are accepted only from the person's registered address. Messages and attachments are kept until @years years after the last message or booking between a centre and an assessor, then deleted. Attachments are virus-checked before they are delivered.</p>
     <h2>Employment status and tax</h2>
     <p>Assessors are self-employed and responsible for their own tax. VAT-registered assessors add their VAT number and VAT is added to their quotes. A centre that keeps using the same assessor over a long period should consider IR35 and employment status.</p>
     <h2 id="dpa">Data protection</h2>

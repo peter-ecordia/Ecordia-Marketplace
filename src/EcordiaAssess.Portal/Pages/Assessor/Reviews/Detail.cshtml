@@ -74,6 +74,14 @@ else
             <p><strong>@(s.From == "centre" ? "Centre" : "Assessor")</strong> <span class="muted small">@s.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm")</span><br /><span style="white-space:pre-wrap">@s.Text</span></p>
         }
     </section>
+    <section class="panel" id="booking-messages">
+        <h2>Messages about the booking (@Model.Thread.Count)</h2>
+        <p class="muted small">What the centre and the assessor wrote to each other about this booking, with their names taken out. You can read them but not reply: IQA reviewers don't message either side.</p>
+        @if (Model.Thread.Count == 0) { <p>No messages were sent about this booking.</p> }
+        <ol class="thread">
+            @foreach (var (who, utc, text) in Model.Thread) { <li class="msg theirs"><div class="msg-head"><strong>@who</strong> <span class="muted small">@Uk.Local(utc).ToString("d MMM yyyy, HH:mm")</span></div><div class="msg-body">@text</div></li> }
+        </ol>
+    </section>
     @if (d.Status == DisputeStatus.WithReviewer)
     {
         <section class="panel">

@@ -1,0 +1,99 @@
+@model ThreadPageBase
+@{
+    var v = Model.View;
+    var c = v.Conversation;
+    var b = v.Booking;
+    ViewData["Title"] = $"Messages with {v.OtherName}";
+    var prompts = (Model.Prompts ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    var bookingUrl = b is null ? null : Model.IsCentre ? $"/Centre/Bookings/{b.Id}" : $"/Assessor/Jobs/{b.Id}";
+}
+<p><a href="@Model.Base">← Messages</a></p>
+<div class="head">
+    <div>
+        <h1>@v.OtherName</h1>
+        @if (b is not null) { <p class="muted">Booking <a href="@bookingUrl">@b.Reference: @b.Title</a>. Its booking steps show here among the messages.</p> }
+        else { <p class="muted">General messages@(Model.IsCentre ? $" with {v.OtherName}" : $" with {v.OtherName}"). Messages about a booking are in that booking's own thread.</p> }
+    </div>
+    <div class="actions">
+        @if (b is not null && v.GeneralId is { } g) { <a class="btn" href="@Model.Base/@g">General messages</a> }
+        <a class="btn" href="@Model.Base/@c.Id?handler=Export">Export as PDF</a>
+    </div>
+</div>
+
+@if (!Model.IsCentre && v.Assessor.IsAway(Uk.Today(DateTime.UtcNow)))
+{
+    <div class="note">You're away until @v.Assessor.AwayUntil?.ToString("d MMMM yyyy"): centres who message you get your automatic reply. <a href="/Assessor/Away">Change it</a></div>
+}
+@if (Model.IsCentre && v.Assessor.IsAway(Uk.Today(DateTime.UtcNow)))
+{
+    <div class="note">@v.Assessor.DisplayName is away until @v.Assessor.AwayUntil?.ToString("d MMMM yyyy").@if (v.Assessor.AwayMessage is { } am) { <text> "@am"</text> }</div>
+}
+@if (prompts.Contains("learner"))
+{
+    <div class="note warn" role="status"><strong>Sent.</strong> A reminder: learner evidence should be shared through the booking's evidence access, not in messages.</div>
+}
+@if (prompts.Contains("off_platform"))
+{
+    <div class="note warn" role="status"><strong>Sent.</strong> A reminder: payment protection and the dispute process only apply to bookings made through the marketplace. The marketplace terms ask both sides to book through it for @Model.NonCircumventionMonths months after first contact.</div>
+}
+
+<ol class="thread" id="thread" data-conversation="@c.Id" data-seq="@v.LatestSeq" data-items-url="@Model.Base/@c.Id?handler=Items" aria-live="polite">
+    <partial name="_ThreadItems" model="Model" />
+</ol>
+
+@if (v.CannotSend is { } why)
+{
+    <div class="note" role="status">@why</div>
+}
+else
+{
+    <form method="post" asp-page-handler="Send" asp-route-id="@c.Id" enctype="multipart/form-data" class="panel send-box" data-send-box data-check-off-platform="@(v.FirstBookingMade ? "false" : "true")">
+        <label class="field"><span>Your message@(Model.IsCentre ? $" (everyone at {v.Centre.Name} with messaging sees it, with your name)" : "")</span>
+            <textarea name="body" rows="4" maxlength="8000">@Model.Draft</textarea></label>
+        <p class="hint" data-learner-hint hidden>It looks like this names a learner or gives a ULN. Learner evidence should be shared through the booking's evidence access, not in messages. You can still send it.</p>
+        <p class="hint" data-off-platform-hint hidden>Before your first booking together: payment protection and the dispute process only apply to bookings made through the marketplace. You can still send it.</p>
+        <label class="field"><span>Attach files (optional)</span><input type="file" name="files" multiple accept="@Files.Accept" />
+            <span class="hint">@Files.AllowedList, up to @Model.AttachmentMb MB each, up to 5. Files are virus-checked before they're delivered. Share learner evidence through the booking, not here.</span></label>
+        <button class="btn primary" type="submit">Send</button>
+    </form>
+}
+
+<section class="panel" id="actions">
+    <h2>This conversation</h2>
+    <div class="actions">
+        <form method="post" asp-page-handler="Mute" asp-route-id="@c.Id" class="inline">
+            <input type="hidden" name="on" value="@(v.Muted ? "false" : "true")" />
+            <button class="btn" type="submit">@(v.Muted ? "Unmute" : "Mute alerts")</button>
+        </form>
+        @if (Model.IsCentre)
+        {
+            @if (v.RemovedByCentre is { } rm)
+            {
+                <span class="chip warn">@(rm.Status == "pending" ? "Will be removed when all bookings close" : "Removed")</span>
+                <form method="post" asp-page-handler="Lift" asp-route-id="@c.Id" class="inline"><button class="btn" type="submit">@(rm.Status == "pending" ? "Don't remove after all" : "Restore this assessor")</button></form>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Block" asp-route-id="@c.Id" class="inline">
+                    <button class="btn danger" type="submit" data-confirm="@(v.OpenBookings ? $"You have bookings open with {v.Assessor.DisplayName}. Remove them when all bookings close?" : $"Remove {v.Assessor.DisplayName}? They won't be able to message your centre and won't show in your searches. You can restore them at any time.")">@(v.OpenBookings ? "Remove when all bookings close" : "Remove this assessor")</button>
+                </form>
+            }
+        }
+        else
+        {
+            @if (v.BlockedByAssessor is { } bl)
+            {
+                <span class="chip warn">@(bl.Status == "pending" ? "Will be blocked when all bookings close" : "Blocked")</span>
+                <form method="post" asp-page-handler="Lift" asp-route-id="@c.Id" class="inline"><button class="btn" type="submit">@(bl.Status == "pending" ? "Don't block after all" : "Unblock this centre")</button></form>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Block" asp-route-id="@c.Id" class="inline">
+                    <button class="btn danger" type="submit" data-confirm="@(v.OpenBookings ? $"You have bookings open with {v.Centre.Name}. Block them when all bookings close?" : $"Block {v.Centre.Name}? They won't be able to send you enquiries or requests. You can unblock them at any time.")">@(v.OpenBookings ? "Block when all bookings close" : "Block this centre")</button>
+                </form>
+            }
+        }
+    </div>
+    <p class="muted small">Muting stops emails and push for this conversation only, for you. Removing or blocking makes every conversation between you read-only; both sides keep their copy. Everything is kept with its time, and either side can export it.</p>
+</section>
+<partial name="_ButtonHelp" model="Model.ButtonHelp()" />

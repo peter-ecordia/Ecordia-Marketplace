@@ -7,7 +7,10 @@
 <p><a href="/Centre/Bookings">← Bookings</a></p>
 <div class="head">
     <div><h1>@b.Title</h1><p class="muted">@b.Reference · with <a href="/Centre/Assessor/@a.Id">@a.DisplayName</a> · asked by @b.RequestedByName on @b.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</p></div>
-    <partial name="_Status" model="b.Status" />
+    <div class="actions">
+        @if (Model.ThreadId is { } tid) { <a class="btn" href="/Centre/Messages/@tid">Messages@if (Model.ThreadUnread > 0) { <span class="badge">@Model.ThreadUnread<span class="sr-only"> unread</span></span> }</a> }
+        <partial name="_Status" model="b.Status" />
+    </div>
 </div>
 <partial name="_Steps" model="b" />
 @if (Model.PaymentCancelled) { <div class="flash error" role="alert">You didn't finish paying, so nothing is held. The quote is still waiting.</div> }

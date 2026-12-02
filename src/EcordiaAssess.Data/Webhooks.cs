@@ -62,6 +62,26 @@ public static class Webhooks
         });
     }
 
+    /// <summary>
+    /// Messaging events (message.created, message.edited, message.read, conversation.removed, conversation.blocked,
+    /// conversation.restored) go to every e-portfolio the centre has connected, so it can show the centre's messages.
+    /// </summary>
+    public static async Task QueueForCentreAsync(AssessDb db, Guid centreId, string type, object data, CancellationToken ct)
+    {
+        List<(Guid PartnerId, string? External)> partners;
+        using (DbScope.Use(DbScope.ForPlatform()))
+            partners = (await db.CentreConnections.AsNoTracking().Where(c => c.CentreId == centreId && c.PartnerId != null && c.ConnectedUtc != null && c.RevokedUtc == null)
+                .Select(c => new { PartnerId = c.PartnerId!.Value, c.ExternalCentreId }).ToListAsync(ct)).Select(x => (x.PartnerId, x.ExternalCentreId)).ToList();
+        foreach (var (partnerId, external) in partners.DistinctBy(p => p.PartnerId))
+        {
+            var payload = JsonSerializer.Serialize(new { id = Guid.CreateVersion7(), type, created = DateTime.UtcNow, centre = new { external_id = external }, data }, Json);
+            db.WebhookDeliveries.Add(new WebhookDelivery
+            {
+                Id = Guid.CreateVersion7(), PartnerId = partnerId, EventType = type, Payload = payload, NextAttemptUtc = DateTime.UtcNow, CreatedUtc = DateTime.UtcNow,
+            });
+        }
+    }
+
     public static string Sign(string secret, string body, long unix) => $"t={unix},v1={Secrets.Hmac(secret, $"{unix}.{body}")}";
 
     /// <summary>Delivers what's due: up to 8 tries over about a day, then left for the platform page to show.</summary>

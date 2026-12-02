@@ -57,7 +57,7 @@ public static class Audit
 // Email
 // ---------------------------------------------------------------------------------------------------------------
 
-public sealed record EmailMessage(string To, string Subject, string Html, string? Link = null);
+public sealed record EmailMessage(string To, string Subject, string Html, string? Link = null, string? ReplyTo = null);
 
 public interface IEmailSender
 {
@@ -82,7 +82,7 @@ public sealed class DevFolderEmailSender(IOptions<EmailOptions> options, ILogger
         Directory.CreateDirectory(folder);
         var safe = new string(m.To.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
         var file = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{safe}.html");
-        await File.WriteAllTextAsync(file, $"<!-- To: {m.To} -->\n<!-- Subject: {m.Subject} -->\n{(m.Link is null ? "" : $"<!-- Link: {m.Link} -->\n")}{m.Html}", ct);
+        await File.WriteAllTextAsync(file, $"<!-- To: {m.To} -->\n<!-- Subject: {m.Subject} -->\n{(m.Link is null ? "" : $"<!-- Link: {m.Link} -->\n")}{(m.ReplyTo is null ? "" : $"<!-- Reply-To: {m.ReplyTo} -->\n")}{m.Html}", ct);
         log.LogInformation("Email to {To}: {Subject} {Link}", m.To, m.Subject, m.Link);
     }
 }
@@ -98,6 +98,7 @@ public sealed class SendGridEmailSender(HttpClient http, IOptions<EmailOptions> 
             {
                 personalizations = new[] { new { to = new[] { new { email = m.To } } } },
                 from = new { email = o.From, name = o.FromName },
+                reply_to = m.ReplyTo is null ? null : new { email = m.ReplyTo },
                 subject = m.Subject,
                 content = new[] { new { type = "text/html", value = m.Html } },
             }),

@@ -11,6 +11,8 @@ public abstract class PortalPage(AssessDb db) : PageModel
 {
     protected AssessDb Db { get; } = db;
     public PortalSession Session { get; private set; } = null!;
+    /// <summary>Assessors always; centre staff when an admin, or allowed by an admin (Team page).</summary>
+    public bool CanMessage { get; private set; }
 
     [TempData] public string? Flash { get; set; }
     [TempData] public string? FlashLink { get; set; }
@@ -21,6 +23,14 @@ public abstract class PortalPage(AssessDb db) : PageModel
     {
         Session = HttpContext.Portal() ?? throw new InvalidOperationException("No session.");
         ViewData["Session"] = Session;
+        // Messaging (section 11): the unread count in the menu, and whether this centre user may message at all.
+        if (Session.Mode is PortalSession.Centre or PortalSession.Assessor)
+        {
+            var messaging = HttpContext.RequestServices.GetRequiredService<MessagingService>();
+            CanMessage = Session.Mode == PortalSession.Assessor || await messaging.CentreUserCanMessageAsync(Session.CentreId!.Value, Session.AccountId, HttpContext.RequestAborted);
+            ViewData["CanMessage"] = CanMessage;
+            if (CanMessage) ViewData["Unread"] = await messaging.UnreadCountAsync(Session.Actor, HttpContext.RequestAborted);
+        }
         if (await LoadAsync(context) is { } early) { context.Result = early; return; }
         await next();
     }
@@ -127,5 +137,5 @@ public abstract class PlatformPage(AssessDb db) : PortalPage(db)
     protected string By => Session.Email;
 }
 
-/// <summary>One assessor card in search or on the favourites page (Shared/_AssessorCard).</summary>
-public sealed record AssessorCardView(AssessorCard Card, bool Favourite, string? Skill = null, bool Bookable = true, string? Note = null);
+/// <summary>One assessor card in search or on the favourites page (Shared/_AssessorCard). Enquiry: show the "Choose for an enquiry" tick box (search, for staff who can message). ReplyMin: replies needed before the reply time shows.</summary>
+public sealed record AssessorCardView(AssessorCard Card, bool Favourite, string? Skill = null, bool Bookable = true, string? Note = null, bool Enquiry = false, int ReplyMin = 5);

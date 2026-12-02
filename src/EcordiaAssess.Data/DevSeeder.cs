@@ -182,5 +182,42 @@ public static class DevSeeder
             && await db.Assessors.Join(db.Accounts, a => a.AccountId, x => x.Id, (a, x) => new { a.Id, x.Email }).FirstOrDefaultAsync(x => x.Email == "assessor@assess.test", ct) is { } alex)
             db.CentreFavourites.Add(new CentreFavourite { CentreId = CentreId, AssessorId = alex.Id, AddedByAccountId = await db.Accounts.Where(x => x.Email == "centre@assess.test").Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct), AddedUtc = DateTime.UtcNow });
         await db.SaveChangesAsync(ct);
+        await PracticeMessagesAsync(db, ct);
+    }
+
+    /// <summary>
+    /// Messaging practice data (DB 006, 2 Dec 2026), once, when there are no messages yet: Sam Patel's enquiry to Alex
+    /// Rivers in their general thread, Alex's reply and Sam's answer, all seen, so nothing sends an alert.
+    /// </summary>
+    private static async Task PracticeMessagesAsync(AssessDb db, CancellationToken ct)
+    {
+        if (await db.Messages.AnyAsync(ct)) return;
+        var sam = await db.Accounts.FirstOrDefaultAsync(x => x.Email == "centre@assess.test", ct);
+        var alexAcc = await db.Accounts.FirstOrDefaultAsync(x => x.Email == "assessor@assess.test", ct);
+        var alex = alexAcc is null ? null : await db.Assessors.FirstOrDefaultAsync(a => a.AccountId == alexAcc.Id, ct);
+        if (sam is null || alexAcc is null || alex is null) return;
+        var start = DateTime.UtcNow.AddDays(-3);
+        var c = await db.Conversations.FirstOrDefaultAsync(x => x.CentreId == CentreId && x.AssessorId == alex.Id && x.Kind == "general", ct);
+        if (c is null) db.Conversations.Add(c = new Conversation { Id = Guid.CreateVersion7(), CentreId = CentreId, AssessorId = alex.Id, Kind = "general", OpenedByAccountId = sam.Id, CreatedUtc = start });
+        (string Side, string Kind, string Body, int Minutes)[] lines =
+        [
+            ("centre", "enquiry", "Hello Alex, we have three adult care learners (Level 2) ready for end-point observations in Leeds in the next month. Are you free, and would you do them on one day?", 0),
+            ("assessor", "message", "Hi Sam, yes, I can do all three on one day. Any Tuesday or Thursday from the middle of the month suits me. Send a booking request with the evidence and I'll quote.", 95),
+            ("centre", "message", "Thanks, we'll send the request this week.", 180),
+        ];
+        foreach (var (side, kind, body, minutes) in lines)
+        {
+            var at = start.AddMinutes(minutes);
+            var m = new Message { Id = Guid.CreateVersion7(), ConversationId = c.Id, CentreId = CentreId, AssessorId = alex.Id, SenderType = side,
+                SenderAccountId = side == "centre" ? sam.Id : alexAcc.Id, SenderName = side == "centre" ? sam.FullName : alex.DisplayName, Kind = kind, Body = body, CreatedUtc = at };
+            db.Messages.Add(m);
+            var reader = side == "centre" ? alexAcc : sam;
+            db.MessageReads.Add(new MessageRead { MessageId = m.Id, AccountId = reader.Id, CentreId = CentreId, AssessorId = alex.Id, Side = side == "centre" ? "assessor" : "centre",
+                ReaderName = side == "centre" ? alex.DisplayName : reader.FullName, ReadUtc = at.AddMinutes(30) });
+            c.LastMessageUtc = at;
+        }
+        c.FirstCentreMessageUtc = start;
+        c.FirstReplyUtc = start.AddMinutes(95);
+        await db.SaveChangesAsync(ct);
     }
 }

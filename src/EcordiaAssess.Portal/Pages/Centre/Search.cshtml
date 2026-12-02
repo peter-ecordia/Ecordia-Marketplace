@@ -13,12 +13,22 @@
     <label>How <select name="mode"><option value="">Remote or in person</option><option value="remote" selected="@(Model.Mode == "remote")">Remote</option><option value="in_person" selected="@(Model.Mode == "in_person")">In person</option></select></label>
     <label>Hourly up to (£) <input name="max" value="@Model.Max" inputmode="decimal" style="min-width:90px" /></label>
     <label>Sort <select name="sort"><option value="rating">Best rated</option><option value="price" selected="@(Model.Sort == "price")">Lowest rate</option><option value="verified" selected="@(Model.Sort == "verified")">Most confirmed</option></select></label>
+    <label>Usually replies within <select name="within"><option value="">Any time</option>@foreach (var h in new[] { 4, 8, 24 }) { <option value="@h" selected="@(Model.Within == h)">@h working hours</option> }</select></label>
     <label class="check" style="flex-direction:row;align-items:center"><input type="checkbox" name="verified" value="true" checked="@Model.VerifiedOnly" /> Verified only</label>
     <label class="check" style="flex-direction:row;align-items:center"><input type="checkbox" name="fav" value="true" checked="@Model.FavouritesOnly" /> Favourites only</label>
     <button class="btn primary" type="submit">Search</button>
 </form>
 <p class="muted small">@Model.Results.Count assessor@(Model.Results.Count == 1 ? "" : "s"). The Verified badge means another centre has checked their credentials; it's only a guide, and your centre stays responsible for its own checks.</p>
 <div class="profile-cards">
-@foreach (var c in Model.Results) { <partial name="_AssessorCard" model="new AssessorCardView(c, Model.Favourites.Contains(c.Assessor.Id), Model.Skill)" /> }
+@foreach (var c in Model.Results) { <partial name="_AssessorCard" model="new AssessorCardView(c, Model.Favourites.Contains(c.Assessor.Id), Model.Skill, true, null, Model.CanMessage, Model.ReplyMin)" /> }
 </div>
 @if (Model.Results.Count == 0) { <div class="panel"><p>@(Model.FavouritesOnly && Model.Favourites.Count == 0 ? "You have no favourites yet. Search without Favourites only, then press Add to favourites on an assessor." : "No assessors match. Try fewer filters.")</p></div> }
+@if (Model.CanMessage && Model.Results.Count > 0)
+{
+    <form id="enquiry-form" method="get" action="/Centre/Enquiry" class="panel">
+        <h2>Ask before you book</h2>
+        <p class="small">Tick <strong>Choose for an enquiry</strong> on up to @Model.EnquiryMax assessors, then send them all the same enquiry, for example about availability or rates. Each gets it privately and doesn't see who else was asked.</p>
+        <button class="btn primary" type="submit">Write an enquiry to the chosen assessors</button>
+    </form>
+}
+@if (!Model.CanMessage) { <partial name="_ButtonHelp" model="@(new[] { "Choose for an enquiry: your centre's admin hasn't given you messaging. They can turn it on for you on the Team page." })" /> }

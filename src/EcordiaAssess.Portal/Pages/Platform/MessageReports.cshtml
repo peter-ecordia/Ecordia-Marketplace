@@ -1,0 +1,37 @@
+@page
+@model MessageReportsModel
+@{ ViewData["Title"] = "Message reports"; }
+<h1>Message reports</h1>
+<p class="muted">Messages a centre or assessor reported as abusive, threatening or illegal. Ecordia acts on abuse and illegal content (a warning, or suspending the sender's account). We don't get involved in disagreements about work, quality or payment, in line with our platform-only role. Both sides keep their copy whatever happens.</p>
+<nav class="tabs" aria-label="Show"><a href="/Platform/MessageReports" aria-current="@(Model.Closed ? "false" : "page")">Open (@Model.OpenCount)</a><a href="/Platform/MessageReports?closed=true" aria-current="@(Model.Closed ? "page" : "false")">Dealt with</a></nav>
+@if (Model.List.Count == 0) { <div class="panel"><p>@(Model.Closed ? "None dealt with yet." : "No open reports.")</p></div> }
+@foreach (var r in Model.List)
+{
+    var m = r.Message;
+    <section class="panel" id="r-@r.Report.Id">
+        <h2>@MessageRules.ReportReasons.First(x => x.Key == r.Report.Reason).Label <span class="muted small">reported @Uk.Local(r.Report.CreatedUtc).ToString("d MMM yyyy, HH:mm") by @(r.Report.ReportedBySide == "centre" ? $"{r.Report.ReportedByName} at {r.CentreName}" : $"{r.AssessorName} (assessor)")</span></h2>
+        @if (r.Report.Detail is { } d) { <p><strong>What they said:</strong> @d</p> }
+        <p class="small muted">Between @r.CentreName and @r.AssessorName. The few messages before it, then the reported one:</p>
+        <ol class="thread">
+            @foreach (var b in r.Before) { <li class="msg"><div class="msg-head"><strong>@(b.SenderType == "assessor" ? r.AssessorName : b.SenderType == "centre" ? $"{b.SenderName} · {r.CentreName}" : "Automatic reply")</strong><span class="muted small">@Uk.Local(b.CreatedUtc).ToString("d MMM HH:mm")</span></div><div class="msg-body">@b.Body</div></li> }
+            <li class="msg mine"><div class="msg-head"><strong>@(m.SenderType == "assessor" ? r.AssessorName : $"{m.SenderName} · {r.CentreName}")</strong><span class="muted small">@Uk.Local(m.CreatedUtc).ToString("d MMM HH:mm")</span><span class="chip warn">Reported</span></div><div class="msg-body">@m.Body</div></li>
+        </ol>
+        @if (r.Report.Status == "open")
+        {
+            <form method="post" asp-page-handler="Handle" novalidate>
+                <input type="hidden" name="id" value="@r.Report.Id" />
+                <fieldset><legend>What to do</legend>
+                    <label class="check"><input type="radio" name="outcome" value="no_action" /> <span>No action (not abuse or illegal content)</span></label>
+                    <label class="check"><input type="radio" name="outcome" value="warned" /> <span>Warn the sender by email</span></label>
+                    <label class="check"><input type="radio" name="outcome" value="suspended" /> <span>Suspend the sender's account (@(m.SenderType == "assessor" ? "the assessor's profile" : "the centre's use of the marketplace"))</span></label>
+                </fieldset>
+                <label class="field"><span>Note for the record</span><textarea name="note" rows="2"></textarea></label>
+                <button class="btn primary" type="submit">Save</button>
+            </form>
+        }
+        else
+        {
+            <p><span class="chip @(r.Report.Outcome == "suspended" ? "warn" : r.Report.Outcome == "warned" ? "action" : "muted")">@(r.Report.Outcome switch { "warned" => "Sender warned", "suspended" => "Sender suspended", _ => "No action" })</span> by @r.Report.HandledBy on @r.Report.HandledUtc?.ToString("d MMM yyyy") @(r.Report.OutcomeNote is { } n ? $"· {n}" : "")</p>
+        }
+    </section>
+}

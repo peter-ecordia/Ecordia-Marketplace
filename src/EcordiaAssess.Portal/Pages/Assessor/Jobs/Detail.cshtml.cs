@@ -6,10 +6,20 @@ using Microsoft.AspNetCore.Mvc;
 namespace EcordiaAssess.Portal.Pages.Assessor.Jobs;
 
 /// <summary>One booking, from the assessor's side: quote or decline, start, open evidence, change the quote, submit, fix, claim, rate.</summary>
-public sealed class JobModel(AssessDb db, BookingService bookings, DisputeService disputes) : AssessorPage(db)
+public sealed class JobModel(AssessDb db, BookingService bookings, MessagingService messaging, DisputeService disputes) : AssessorPage(db)
 {
     public BookingView View { get; private set; } = null!;
     public Booking B => View.Booking;
+    /// <summary>The booking's own message thread (section 11.2), and its unread messages for this side.</summary>
+    public Guid? ThreadId { get; private set; }
+    public int ThreadUnread { get; private set; }
+
+    private async Task LoadThreadAsync(CancellationToken ct)
+    {
+        if (!CanMessage) return;
+        ThreadId = await messaging.BookingThreadIdAsync(B, ct);
+        ThreadUnread = await messaging.UnreadInAsync(Session.Actor, ThreadId.Value, ct);
+    }
 
     public sealed class LineInput
     {
@@ -39,6 +49,7 @@ public sealed class JobModel(AssessDb db, BookingService bookings, DisputeServic
     private Func<Task> Reload(Guid id, List<LineInput>? lines = null) => async () =>
     {
         View = (await BookingView.LoadAsync(Db, id, default))!;
+        await LoadThreadAsync(default);
         Lines = lines is { Count: > 0 } ? [.. lines, .. Enumerable.Range(0, Math.Max(0, 8 - lines.Count)).Select(_ => new LineInput { Kind = LineKinds.Expense })] : DefaultLines();
     };
 
@@ -47,6 +58,7 @@ public sealed class JobModel(AssessDb db, BookingService bookings, DisputeServic
         var view = await BookingView.LoadAsync(Db, id, ct);
         if (view is null) return NotFound();
         View = view;
+        await LoadThreadAsync(ct);
         Lines = DefaultLines();
         return Page();
     }

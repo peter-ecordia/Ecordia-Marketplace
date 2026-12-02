@@ -6,12 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace EcordiaAssess.Portal.Pages.Centre;
 
 /// <summary>A request for a quote (spec 5.2). A problem re-draws the form with everything typed still in it.</summary>
-public sealed class RequestModel(AssessDb db, BookingService bookings, SettingsService settings) : CentrePage(db)
+public sealed class RequestModel(AssessDb db, BookingService bookings, SettingsService settings, MessagingService messaging) : CentrePage(db)
 {
     public Data.Assessor Assessor { get; private set; } = null!;
     public List<RegisterEntry> Skills { get; private set; } = [];
     public int RespondHours { get; private set; }
     public bool Connected { get; private set; }
+    /// <summary>Why this centre can't send a request (it removed the assessor, or the assessor blocked it: section 11.6).</summary>
+    public string? CannotContact { get; private set; }
+    /// <summary>Filled from an enquiry ("Turn into a booking request", section 11.2).</summary>
+    public bool FromEnquiry { get; private set; }
 
     public sealed class EvidenceRow
     {
@@ -46,14 +50,24 @@ public sealed class RequestModel(AssessDb db, BookingService bookings, SettingsS
                         where s.AssessorId == id orderby r.Title select r).ToListAsync(ct);
         RespondHours = (await settings.TimesAsync(ct)).RespondHours;
         Connected = await Db.CentreConnections.AsNoTracking().AnyAsync(c => c.CentreId == Centre.Id && c.ConnectedUtc != null && c.RevokedUtc == null, ct);
+        CannotContact = await messaging.CannotContactAsync(Centre.Id, id, ct);
         while (Input.Evidence.Count < 6) Input.Evidence.Add(new EvidenceRow());
         return true;
     }
 
-    public async Task<IActionResult> OnGetAsync(Guid id, string? skill, CancellationToken ct)
+    public async Task<IActionResult> OnGetAsync(Guid id, string? skill, Guid? enquiry, CancellationToken ct)
     {
         Input.Skill = skill;
         if (!await LoadAsync(id, ct)) return NotFound();
+        if (enquiry is { } e)
+        {
+            try
+            {
+                var (assessorId, text) = await messaging.EnquiryForRequestAsync(Session.Actor, e, ct);
+                if (assessorId == id) { Input.Details = text; FromEnquiry = true; }
+            }
+            catch (ApiProblem) { }
+        }
         if (!Assessor.Remote) Input.Mode = "in_person";
         return Page();
     }

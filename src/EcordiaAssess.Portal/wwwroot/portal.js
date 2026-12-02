@@ -90,3 +90,85 @@ const fitTables = () => tables.forEach(table => {
 let fitTimer;
 window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitTables, 100); });
 fitTables();
+
+// ---- Messaging (section 11) ----
+
+// Live updates: the unread count in the menu, and new messages in an open conversation, without reloading.
+if (document.body.dataset.live === 'messages' && 'EventSource' in window) {
+  const thread = document.getElementById('thread');
+  let busy = false;
+  const live = new EventSource('/messages/live');
+  live.onmessage = async e => {
+    const d = JSON.parse(e.data);
+    document.querySelectorAll('[data-unread]').forEach(b => {
+      b.firstChild.nodeValue = String(d.unread);
+      b.hidden = d.unread === 0;
+    });
+    if (thread && !busy && d.seq > Number(thread.dataset.seq || 0)) {
+      busy = true;
+      try {
+        const res = await fetch(thread.dataset.itemsUrl, { credentials: 'same-origin' });
+        if (res.ok) {
+          // Keep any edit or report form someone has open: only swap when none is.
+          if (!thread.querySelector('details[open]')) thread.innerHTML = await res.text();
+          thread.dataset.seq = String(d.seq);
+        }
+      } finally { busy = false; }
+    }
+  };
+}
+
+// The send box: the learner-data and off-platform reminders show while typing (the message still sends).
+document.querySelectorAll('[data-send-box]').forEach(form => {
+  const box = form.querySelector('textarea');
+  const files = form.querySelector('input[type=file]');
+  const learner = form.querySelector('[data-learner-hint]');
+  const offPlatform = form.querySelector('[data-off-platform-hint]');
+  const uln = /(^|[^\d+])[1-9]\d{9}(?!\d)/;
+  const name = /\b(learner|learners|apprentice|apprentices|candidate|candidates|student|students|trainee)'?s?:?\s+(called\s+|named\s+)?[A-Z][a-z'\-]+/;
+  const contact = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|(\+44\s?|\b0)\d(?:[\s\-]?\d){8,10}\b|\b(https?:\/\/|www\.)\S+|\b[a-z0-9\-]+\.(co\.uk|com|org\.uk|org|net|uk|io|me)\b/i;
+  const check = () => {
+    const t = box.value;
+    learner.hidden = !(uln.test(t) || name.test(t) || (files && files.files.length > 0));
+    offPlatform.hidden = form.dataset.checkOffPlatform !== 'true' || !contact.test(t);
+  };
+  box.addEventListener('input', check);
+  files?.addEventListener('change', check);
+  check();
+});
+
+// Browser push on the Alerts page: turn on (asks the browser's permission), or off for this browser.
+const pushBox = document.querySelector('[data-push]');
+if (pushBox) {
+  const status = pushBox.querySelector('[data-push-status]');
+  const on = pushBox.querySelector('[data-push-on]');
+  const off = pushBox.querySelector('[data-push-off]');
+  const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+  const post = (url, body) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', RequestVerificationToken: token }, body: JSON.stringify(body) });
+  const key = pushBox.dataset.key;
+  const toBytes = s => { const p = (s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(p), c => c.charCodeAt(0)); };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !key) {
+    status.textContent = 'This browser can\'t show push alerts.';
+  } else {
+    on.hidden = false;
+    navigator.serviceWorker.register('/sw.js').then(async reg => {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { status.textContent = 'Push alerts are on in this browser.'; off.hidden = false; on.hidden = true; }
+      on.addEventListener('click', async () => {
+        try {
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) });
+          const res = await post('/push/subscribe', s.toJSON());
+          status.textContent = res.ok ? 'Push alerts are on in this browser.' : 'Push alerts couldn\'t be turned on.';
+          if (res.ok) { on.hidden = true; off.hidden = false; }
+        } catch { status.textContent = 'Push alerts weren\'t allowed. You can allow notifications for this site in your browser\'s settings.'; }
+      });
+      off.addEventListener('click', async () => {
+        const s = await reg.pushManager.getSubscription();
+        await post('/push/unsubscribe', { endpoint: s?.endpoint ?? null });
+        await s?.unsubscribe();
+        status.textContent = 'Push alerts are off in this browser.';
+        off.hidden = true; on.hidden = false;
+      });
+    });
+  }
+}

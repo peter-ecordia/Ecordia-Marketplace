@@ -43,6 +43,32 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
     }
 
     /// <summary>Peer review: the IQA's fixed fee (before VAT) and the time limits.</summary>
+    /// <summary>Messaging limits (section 11): each key with its allowed range, so a slip can't switch something off by accident.</summary>
+    public static readonly (string Key, string Label, int Default, int Min, int Max)[] MessagingSettings =
+    [
+        (MessagingService.EnquiryMax, "Most assessors one enquiry can go to", 10, 1, 50),
+        (MessagingService.AttachmentMb, "Largest file in a message (MB)", 10, 1, 25),
+        (MessagingService.EditMinutes, "Minutes the sender has to edit a message", 5, 0, 60),
+        (MessagingService.EmailAfterMinutes, "Minutes a message stays unread before the email alert", 5, 1, 240),
+        (MessagingService.EmailGapMinutes, "Least minutes between email alerts for one conversation", 15, 1, 1440),
+        (MessagingService.ReplyDays, "Days of replies the reply time is worked out from", 90, 7, 365),
+        (MessagingService.ReplyMin, "Replies needed before the reply time shows", 5, 1, 50),
+        (MessagingService.NonCircumventionMonths, "Months both sides book through the marketplace after first contact", 12, 0, 36),
+        (MessagingService.RetentionYears, "Years messages are kept after the last booking between a pair", 6, 1, 15),
+    ];
+
+    public async Task SetMessagingSettingsAsync(IReadOnlyDictionary<string, int> values, string by, CancellationToken ct)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var (key, label, _, min, max) in MessagingSettings)
+        {
+            if (!values.TryGetValue(key, out var v)) continue;
+            if (v < min || v > max) throw ApiProblem.Invalid($"{label}: enter a number from {min} to {max}.");
+            await settings.SetAsync(key, v.ToString(inv), by, ct);
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task SetDisputeSettingsAsync(int feePence, int windowDays, int acceptHours, int decideDays, string by, CancellationToken ct)
     {
         if (feePence is < 0 or > 1000_00) throw ApiProblem.Invalid("The review fee must be between £0 and £1,000.");

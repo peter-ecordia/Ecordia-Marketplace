@@ -20,6 +20,7 @@
 <div class="cards">
     <a class="card" href="/Assessor/Jobs?show=requests"><div class="v">@Model.Requests</div><div class="l">Requests to answer</div></a>
     <a class="card" href="/Assessor/Jobs?show=active"><div class="v">@Model.Active</div><div class="l">Booked or in progress</div></a>
+    <a class="card" href="/Assessor/Messages?show=unread"><div class="v">@(ViewData["Unread"] as int? ?? 0)</div><div class="l">Unread messages</div></a>
     <a class="card" href="/Assessor/Jobs?show=fix"><div class="v">@Model.Fixes</div><div class="l">Fixes or claims needed</div></a>
     <a class="card" href="/Assessor/Jobs?show=submitted"><div class="v">@Model.Submitted</div><div class="l">Waiting for the centre's review</div></a>
     <a class="card" href="/Assessor/Reports"><div class="v">@Money.Format(Model.EarnedThisMonth)</div><div class="l">Paid to you this month</div></a>

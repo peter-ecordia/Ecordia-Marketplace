@@ -34,6 +34,7 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AuthorizeFolder("/Centre", "Centre");
     o.Conventions.AuthorizeFolder("/Platform", "Platform");
     o.Conventions.AuthorizePage("/Choose");
+    o.Conventions.AuthorizePage("/Alerts");
 });
 builder.Services.AddAntiforgery(o => o.Cookie.Name = "ecordiaassess.af");
 

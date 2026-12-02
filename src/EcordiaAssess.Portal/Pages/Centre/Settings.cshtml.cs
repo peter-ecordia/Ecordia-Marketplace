@@ -32,6 +32,17 @@ public sealed class CentreSettingsModel(AssessDb db, CentreService centres) : Ce
         return Done("Disconnected.");
     });
 
+    /// <summary>[DECISION] 11.5: alert emails about this centre's conversations include the message text, unless an admin turns it off.</summary>
+    public async Task<IActionResult> OnPostAlertTextAsync(bool on, CancellationToken ct)
+    {
+        if (AdminOnly() is { } no) return no;
+        var c = await Db.Centres.FirstAsync(x => x.Id == Centre.Id, ct);
+        c.AlertsIncludeText = on;
+        Audit.Add(Db, "centre", Session.Email, on ? "centre.alert_text_on" : "centre.alert_text_off", "centre", c.Id.ToString());
+        await Db.SaveChangesAsync(ct);
+        return Done(on ? "Alert emails now include the message text." : "Alert emails now only say who sent a message.", "/Centre/Settings#messaging", "Centre settings");
+    }
+
     public async Task<IActionResult> OnPostTermsAsync(bool accept, CancellationToken ct)
     {
         if (AdminOnly() is { } no) return no;

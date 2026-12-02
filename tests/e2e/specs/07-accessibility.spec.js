@@ -42,6 +42,24 @@ test("7.5 An IQA's reviews and review page", async ({ page }) => {
   if (href) await check(page, href);
 });
 
+test('7.7 Messaging pages (Script 11): inboxes, a conversation, enquiry, alerts, away, message reports', async ({ page }) => {
+  await signIn(page, people.centreAdmin);
+  for (const url of ['/Centre/Messages', '/Centre/Messages?show=unread', '/Alerts']) await check(page, url);
+  await page.goto('/Centre/Messages');
+  const thread = await page.locator('.inbox a').first().getAttribute('href').catch(() => null);
+  if (thread) await check(page, thread);
+  await page.goto('/Centre/Search');
+  const ids = await page.locator('input[name="ids"]').evaluateAll(els => els.slice(0, 2).map(e => e.getAttribute('value')));
+  await check(page, `/Centre/Enquiry?${ids.map(i => `ids=${i}`).join('&')}`);
+  await signIn(page, people.assessor);
+  for (const url of ['/Assessor/Messages', '/Assessor/Away', '/Alerts']) await check(page, url);
+  await page.goto('/Assessor/Messages');
+  const mine = await page.locator('.inbox a').first().getAttribute('href').catch(() => null);
+  if (mine) await check(page, mine);
+  await signIn(page, people.platform);
+  for (const url of ['/Platform/MessageReports', '/Platform/MessageReports?closed=true']) await check(page, url);
+});
+
 test('7.4 Platform pages', async ({ page }) => {
   await signIn(page, people.platform);
   for (const url of ['/Platform', '/Platform/Prices', '/Platform/Discounts', '/Platform/Assessors', '/Platform/Centres', '/Platform/Problems', '/Platform/Disputes', '/Platform/Partners', '/Platform/Registers', '/Platform/Audit'])

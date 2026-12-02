@@ -4,6 +4,8 @@
 <p><a href="/Centre/Assessor/@a.Id">← @a.DisplayName</a></p>
 <h1>Request a quote from @a.DisplayName</h1>
 <p class="muted">Nothing is charged now. The assessor replies with a quote within @Model.RespondHours hours, or the request lapses.</p>
+@if (Model.CannotContact is { } why) { <div class="note warn" role="status">@why</div> }
+@if (Model.FromEnquiry) { <div class="note">The details below come from your enquiry. Change them as you need to, then send the request. It opens its own booking thread; the enquiry stays in your general messages.</div> }
 @if (Model.Connected) { <div class="note">Your e-portfolio is connected: it's quicker to choose evidence and request from inside it. Here you can type the evidence and paste its links.</div> }
 <form method="post" enctype="multipart/form-data" novalidate>
 <div class="grid cols-2">
