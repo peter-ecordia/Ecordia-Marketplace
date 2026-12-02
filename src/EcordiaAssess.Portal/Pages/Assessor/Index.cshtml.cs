@@ -14,6 +14,7 @@ public sealed class AssessorHomeModel(AssessDb db) : AssessorPage(db)
     public int Submitted { get; private set; }
     public int EarnedThisMonth { get; private set; }
     public int ExpiringDocs { get; private set; }
+    public List<(DateOnly Month, int Pence)> EarnedByMonth { get; private set; } = [];
 
     public async Task OnGetAsync(CancellationToken ct)
     {
@@ -26,6 +27,9 @@ public sealed class AssessorHomeModel(AssessDb db) : AssessorPage(db)
         Submitted = N(BookingStatus.Submitted);
         var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         EarnedThisMonth = await Db.Invoices.AsNoTracking().Where(i => i.Kind == "work" && i.IssuedUtc >= monthStart).SumAsync(i => (int?)i.TotalPence, ct) ?? 0;
+        var yearAgo = DateTime.UtcNow.AddMonths(-12);
+        var paid = await Db.Invoices.AsNoTracking().Where(i => i.Kind == "work" && i.IssuedUtc >= yearAgo).Select(i => new { i.IssuedUtc, i.TotalPence }).ToListAsync(ct);
+        EarnedByMonth = MonthChartView.Group(paid.Select(i => ((DateTime?)i.IssuedUtc, i.TotalPence)), DateTime.UtcNow);
         var soon = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
         ExpiringDocs = await Db.ComplianceDocuments.AsNoTracking().CountAsync(d => d.AssessorId == a.Id && d.ExpiresOn != null && d.ExpiresOn <= soon, ct);
         var skills = await Db.AssessorSkills.AsNoTracking().CountAsync(s => s.AssessorId == a.Id, ct);

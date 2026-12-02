@@ -144,10 +144,14 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
 
 1. **Name and colour:** "Ecordia Assess" as Peter wrote it, with an "A" mark until the product family sheet gives it a
    logo. Colours: Ecordia's corporate colours from www.ecordia.co.uk (Peter, 2 Dec 2026: "needs to be in line with our
-   corporate image"): midnight navy header and welcome band, indigo links, sky blue buttons with navy text. A "new look"
-   sample (welcome band, number cards with icons, spend chart, profile-style assessor cards, chat bubbles with day
-   dividers) is on the centre dashboard, search and conversations only, for Peter to approve before it goes everywhere
-   (Script 12). The shared pieces are `Pages/Shared/_Icon.cshtml` (inline icons), `_Avatar.cshtml` and `Infrastructure/Ui.cs`.
+   corporate image"): midnight navy header and welcome band, indigo links, sky blue buttons with navy text. The "new look"
+   (Peter approved it and asked for it everywhere, 2 Dec 2026): navy welcome bands with the next step on the three
+   dashboards, number cards with icons, 12-month charts (spend, earnings, booking fees), profile-style assessor cards,
+   initials avatars (inbox, bookings lists, profiles), chat bubbles with day dividers, a booking progress stepper, lifted
+   rounded panels and tables, a navy hero and icon lists on the home page (Script 12). The shared pieces are
+   `Pages/Shared/_Icon.cshtml` (inline icons, nothing loaded from elsewhere), `_Avatar.cshtml`, `_MonthChart.cshtml` and
+   `Infrastructure/Ui.cs`. The fonts stay the system font: the website's Sora and Instrument Sans would have to be hosted
+   with the portal.
 2. **Addresses:** placeholders `assess.ecordia.co.uk` (portal) and `assess-api.ecordia.co.uk` (API) in
    `appsettings.json`.
 3. **Starting figures** (all changeable on Platform › Prices and fees): booking fee 10% or £5; 48 hours to reply;

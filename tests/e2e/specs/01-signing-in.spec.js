@@ -34,7 +34,7 @@ test('1.4 A centre admin lands on the centre dashboard', async ({ page }) => {
 test('1.5 The platform team gets the Platform pages', async ({ page }) => {
   await signIn(page, people.platform);
   await expect(page).toHaveURL(/\/Platform$/);
-  await expect(page.getByRole('link', { name: 'Prices and fees' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Prices and fees' })).toBeVisible();
 });
 
 test('1.6 A used sign-in link doesn\'t work twice', async ({ page }) => {

@@ -3,7 +3,7 @@
 @{ var a = Model.Card.Assessor; ViewData["Title"] = a.DisplayName; var today = DateOnly.FromDateTime(DateTime.UtcNow); }
 <p><a href="/Centre/Search">← Find an assessor</a></p>
 <div class="head">
-    <div><h1>@a.DisplayName</h1>@if (a.Headline is { } h) { <p class="muted">@h</p> }</div>
+    <div class="profile-head"><partial name="_Avatar" model="a.DisplayName" /><div><h1>@a.DisplayName</h1>@if (a.Headline is { } h) { <p class="muted">@h</p> }</div></div>
     <div class="actions">@if (Model.Bookable && Model.Blocked is not { Status: "active" } && Model.Removed is not { Status: "active" }) { <a class="btn primary" href="/Centre/Request/@a.Id">Request a quote</a> }
         @if (Model.CanMessage && Model.Blocked is not { Status: "active" } && Model.Removed is not { Status: "active" } && (Model.Bookable || Model.GeneralId is not null)) { <a class="btn" href="/Centre/Enquiry?ids=@a.Id">Send an enquiry</a> }
         @if (Model.GeneralId is { } gid) { <a class="btn" href="/Centre/Messages/@gid">Messages</a> }

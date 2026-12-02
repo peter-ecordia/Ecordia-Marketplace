@@ -10,7 +10,7 @@
 </nav>
 @if (Model.List.Count == 0)
 {
-    <div class="panel"><p>@(Model.Show == "unread" ? "Nothing unread." : Model.IsCentre ? "No conversations yet. Send an enquiry from an assessor's profile, or choose several on Find an assessor. A booking request also starts a conversation." : "No messages yet. Centres start conversations with an enquiry or a booking request, and you can reply to them here.")</p></div>
+    <div class="panel lift empty"><span class="stat-icon tone-2"><partial name="_Icon" model="@("chat")" /></span><p>@(Model.Show == "unread" ? "Nothing unread." : Model.IsCentre ? "No conversations yet. Send an enquiry from an assessor's profile, or choose several on Find an assessor. A booking request also starts a conversation." : "No messages yet. Centres start conversations with an enquiry or a booking request, and you can reply to them here.")</p></div>
 }
 else
 {
@@ -19,6 +19,8 @@ else
         {
             <li class="@(x.Unread > 0 ? "unread" : "")">
                 <a href="@Model.Base/@x.Conversation.Id">
+                    <partial name="_Avatar" model="x.OtherName" />
+                    <span class="inbox-text">
                     <span class="inbox-top"><strong>@x.OtherName</strong>
                         @if (x.Unread > 0) { <span class="badge">@x.Unread<span class="sr-only"> unread</span></span> }
                         @if (x.Muted) { <span class="chip muted">Muted</span> }
@@ -26,6 +28,7 @@ else
                         <span class="muted small">@(x.LastUtc is { } t ? Uk.Local(t).ToString("d MMM, HH:mm") : "")</span></span>
                     <span class="small">@(x.BookingReference is { } r ? $"Booking {r}: {x.BookingTitle}" : "General")</span>
                     @if (x.LastText is { } lt) { <span class="muted small inbox-preview">@(x.LastFrom is { } lf ? $"{lf}: " : "")@lt</span> }
+                    </span>
                 </a>
             </li>
         }

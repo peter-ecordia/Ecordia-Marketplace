@@ -1,33 +1,61 @@
 @page
 @model AssessorHomeModel
-@{ ViewData["Title"] = "Dashboard"; var a = Model.Assessor; }
-<div class="head">
-    <h1>Hello, @Model.Account.FirstName</h1>
-    <div class="actions"><partial name="_Verification" model="a.Verification" /> <span class="chip @(a.InSearch(DateTime.UtcNow) ? "good" : "warn")">@(a.InSearch(DateTime.UtcNow) ? "Shown to centres" : AssessorStatus.Label(a.Status))</span></div>
-</div>
+@{
+    ViewData["Title"] = "Dashboard";
+    var a = Model.Assessor;
+    var unread = ViewData["Unread"] as int? ?? 0;
+    var shown = a.InSearch(DateTime.UtcNow);
+    var need = Model.Requests + Model.Fixes;
+    var done = Model.Todo.Count(t => t.Done);
+}
+<section class="welcome" aria-labelledby="welcome-title">
+    <div>
+        <p class="eyebrow">@Ui.Greeting(DateTime.UtcNow) · Freelance portal</p>
+        <h1 id="welcome-title">Hello, @Model.Account.FirstName</h1>
+        <p class="next"><partial name="_Icon" model="@(need > 0 ? "bell" : "check")" />
+            @if (Model.Requests > 0) { <span><strong>@Model.Requests request@(Model.Requests == 1 ? "" : "s") to answer</strong>@(Model.Fixes > 0 ? $" and {Model.Fixes} fix{(Model.Fixes == 1 ? "" : "es")} or claim{(Model.Fixes == 1 ? "" : "s")}" : "").</span> }
+            else if (Model.Fixes > 0) { <span><strong>@Model.Fixes fix@(Model.Fixes == 1 ? "" : "es") or claim@(Model.Fixes == 1 ? "" : "s") needed.</strong></span> }
+            else if (Model.Todo.Count > 0) { <span>@done of @Model.Todo.Count steps done before centres can book you.</span> }
+            else { <span>Nothing needs you right now.</span> }
+        </p>
+        <div class="actions" style="margin-top:10px"><partial name="_Verification" model="a.Verification" /> <span class="chip @(shown ? "good" : "warn")">@(shown ? "Shown to centres" : AssessorStatus.Label(a.Status))</span></div>
+    </div>
+    <div class="welcome-actions">
+        @if (Model.Requests > 0) { <a class="btn primary" href="/Assessor/Jobs?show=requests">Answer requests</a> }
+        else { <a class="btn primary" href="/Assessor/Jobs">Your bookings</a> }
+        <a class="btn" href="/Assessor/Profile">Profile and rates</a>
+    </div>
+</section>
+
 @if (Model.Todo.Count > 0)
 {
-    <section class="panel">
+    <section class="panel lift">
         <h2>Get ready to take bookings</h2>
+        <div class="checklist-bar" role="img" aria-label="@done of @Model.Todo.Count steps done"><span style="width:@(100 * done / Model.Todo.Count)%"></span></div>
         <ol class="choices">
-            @foreach (var (done, text, href) in Model.Todo)
+            @foreach (var (isDone, text, href) in Model.Todo)
             {
-                <li><a class="choice" href="@href"><span>@(done ? "✓ " : "")@text</span><span class="chip @(done ? "good" : "action")">@(done ? "Done" : "To do")</span></a></li>
+                <li><a class="choice" href="@href"><span>@(isDone ? "✓ " : "")@text</span><span class="chip @(isDone ? "good" : "action")">@(isDone ? "Done" : "To do")</span></a></li>
             }
         </ol>
     </section>
 }
-<div class="cards">
-    <a class="card" href="/Assessor/Jobs?show=requests"><div class="v">@Model.Requests</div><div class="l">Requests to answer</div></a>
-    <a class="card" href="/Assessor/Jobs?show=active"><div class="v">@Model.Active</div><div class="l">Booked or in progress</div></a>
-    <a class="card" href="/Assessor/Messages?show=unread"><div class="v">@(ViewData["Unread"] as int? ?? 0)</div><div class="l">Unread messages</div></a>
-    <a class="card" href="/Assessor/Jobs?show=fix"><div class="v">@Model.Fixes</div><div class="l">Fixes or claims needed</div></a>
-    <a class="card" href="/Assessor/Jobs?show=submitted"><div class="v">@Model.Submitted</div><div class="l">Waiting for the centre's review</div></a>
-    <a class="card" href="/Assessor/Reports"><div class="v">@Money.Format(Model.EarnedThisMonth)</div><div class="l">Paid to you this month</div></a>
-    <a class="card" href="/Assessor/Credentials"><div class="v">@Model.ExpiringDocs</div><div class="l">Documents expired or expiring</div></a>
+
+<div class="cards stats">
+    <a class="card stat@(Model.Requests > 0 ? " hot" : "")" href="/Assessor/Jobs?show=requests"><span class="stat-icon tone-0"><partial name="_Icon" model="@("bell")" /></span><div><div class="v">@Model.Requests</div><div class="l">Requests to answer</div></div></a>
+    <a class="card stat" href="/Assessor/Jobs?show=active"><span class="stat-icon tone-1"><partial name="_Icon" model="@("play")" /></span><div><div class="v">@Model.Active</div><div class="l">Booked or in progress</div></div></a>
+    <a class="card stat@(unread > 0 ? " hot" : "")" href="/Assessor/Messages?show=unread"><span class="stat-icon tone-2"><partial name="_Icon" model="@("chat")" /></span><div><div class="v">@unread</div><div class="l">Unread messages</div></div></a>
+    <a class="card stat@(Model.Fixes > 0 ? " hot" : "")" href="/Assessor/Jobs?show=fix"><span class="stat-icon tone-3"><partial name="_Icon" model="@("file")" /></span><div><div class="v">@Model.Fixes</div><div class="l">Fixes or claims needed</div></div></a>
+    <a class="card stat" href="/Assessor/Jobs?show=submitted"><span class="stat-icon tone-5"><partial name="_Icon" model="@("clock")" /></span><div><div class="v">@Model.Submitted</div><div class="l">Waiting for the centre's review</div></div></a>
+    <a class="card stat" href="/Assessor/Reports"><span class="stat-icon tone-4"><partial name="_Icon" model="@("pound")" /></span><div><div class="v">@Money.Format(Model.EarnedThisMonth)</div><div class="l">Paid to you this month</div></div></a>
+    <a class="card stat@(Model.ExpiringDocs > 0 ? " hot" : "")" href="/Assessor/Credentials"><span class="stat-icon tone-0"><partial name="_Icon" model="@("shield")" /></span><div><div class="v">@Model.ExpiringDocs</div><div class="l">Documents expired or expiring</div></div></a>
 </div>
-<section class="panel">
-    <h2>Your verification</h2>
-    <p>@a.Verification.Describe()</p>
-    <p class="muted small">Ecordia doesn't check certificates. Centres check them, and the badge is only a guide for other centres.</p>
-</section>
+
+<div class="dash-grid">
+    <partial name="_MonthChart" model="@(new MonthChartView("Earnings by month", "Paid to you by month", Model.EarnedByMonth, "/Assessor/Reports", "Open earnings", "Work invoices issued to centres for you, by month."))" />
+    <section class="panel lift">
+        <h2>Your verification</h2>
+        <p>@a.Verification.Describe()</p>
+        <p class="muted small">Ecordia doesn't check certificates. Centres check them, and the badge is only a guide for other centres.</p>
+    </section>
+</div>

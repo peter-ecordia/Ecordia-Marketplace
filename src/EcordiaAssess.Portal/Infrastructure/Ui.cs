@@ -45,5 +45,20 @@ public static class Ui
         _ => "Good evening",
     };
 
-    public static string FirstName(string? name) => (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    /// <summary>The first word of a name, or nothing when the "name" is an email address.</summary>
+    public static string FirstName(string? name) => (name ?? "").Contains('@') ? "" : (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+}
+
+/// <summary>A 12-month bar chart on a dashboard (Shared/_MonthChart): money per month, oldest first.</summary>
+public sealed record MonthChartView(string Title, string Describe, IReadOnlyList<(DateOnly Month, int Pence)> Months, string Link, string LinkText, string Footnote)
+{
+    /// <summary>The last 12 months (this one included), each with the pence of the items closed in it (UK time).</summary>
+    public static List<(DateOnly Month, int Pence)> Group(IEnumerable<(DateTime? Utc, int Pence)> items, DateTime nowUtc)
+    {
+        var today = DateOnly.FromDateTime(Uk.Local(nowUtc));
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        var list = items.Where(i => i.Utc is not null).Select(i => (Local: Uk.Local(i.Utc!.Value), i.Pence)).ToList();
+        return Enumerable.Range(0, 12).Select(n => thisMonth.AddMonths(n - 11))
+            .Select(m => (m, list.Where(i => i.Local.Year == m.Year && i.Local.Month == m.Month).Sum(i => i.Pence))).ToList();
+    }
 }

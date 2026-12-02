@@ -2,6 +2,7 @@
 @model IndexModel
 @{ ViewData["Title"] = "Freelance assessors for training centres"; }
 <section class="hero">
+    <p class="eyebrow">From Ecordia · for training centres and freelance assessors</p>
     <h1>Freelance assessors, booked and paid in one place</h1>
     <p>Ecordia Assess lets training centres find, book and pay freelance assessors to assess learner evidence, remotely or at an in-person observation. The evidence stays in the learner's portfolio; the assessor's decision and feedback go straight back into it.</p>
     <div class="actions">
@@ -11,22 +12,22 @@
     </div>
 </section>
 <div class="grid cols-2">
-    <section class="panel">
+    <section class="panel lift">
         <h2>For centres</h2>
-        <ul>
-            <li>Search by apprenticeship standard or learning aim and compare rates, ratings and verification.</li>
-            <li>Choose the evidence, get a quote with every expense on its own line, and approve it.</li>
-            <li>Paying places a <strong>hold</strong> on your card, not a charge. You're charged only for the work done, after your review window.</li>
-            <li>Query work on quality grounds; the assessor gets one chance to put it right.</li>
+        <ul class="feature-list">
+            <li><span class="stat-icon tone-2"><partial name="_Icon" model="@("search")" /></span><span>Search by apprenticeship standard or learning aim and compare rates, ratings and verification.</span></li>
+            <li><span class="stat-icon tone-1"><partial name="_Icon" model="@("file")" /></span><span>Choose the evidence, get a quote with every expense on its own line, and approve it.</span></li>
+            <li><span class="stat-icon tone-5"><partial name="_Icon" model="@("lock")" /></span><span>Paying places a <strong>hold</strong> on your card, not a charge. You're charged only for the work done, after your review window.</span></li>
+            <li><span class="stat-icon tone-4"><partial name="_Icon" model="@("check")" /></span><span>Query work on quality grounds; the assessor gets one chance to put it right.</span></li>
         </ul>
     </section>
-    <section class="panel">
+    <section class="panel lift">
         <h2>For freelance assessors</h2>
-        <ul>
-            <li>List yourself with a monthly or yearly subscription and appear to centres straight away.</li>
-            <li>Set hourly and per-assessment rates, mileage, travel time and observation day rates.</li>
-            <li>Payment is guaranteed: the money is held before you start and paid out through Stripe.</li>
-            <li>Link the Ecordia accounts centres made for you, and switch between them with one sign-in.</li>
+        <ul class="feature-list">
+            <li><span class="stat-icon tone-0"><partial name="_Icon" model="@("briefcase")" /></span><span>List yourself with a monthly or yearly subscription and appear to centres straight away.</span></li>
+            <li><span class="stat-icon tone-3"><partial name="_Icon" model="@("pound")" /></span><span>Set hourly and per-assessment rates, mileage, travel time and observation day rates.</span></li>
+            <li><span class="stat-icon tone-4"><partial name="_Icon" model="@("shield")" /></span><span>Payment is guaranteed: the money is held before you start and paid out through Stripe.</span></li>
+            <li><span class="stat-icon tone-2"><partial name="_Icon" model="@("chat")" /></span><span>Link the Ecordia accounts centres made for you, and switch between them with one sign-in.</span></li>
         </ul>
     </section>
 </div>

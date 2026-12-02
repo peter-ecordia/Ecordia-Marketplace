@@ -5,7 +5,7 @@
 <p class="muted">Your centre's favourites: everyone in your team sees the same list. Only your centre can see it; assessors aren't told.</p>
 @if (Model.List.Count == 0)
 {
-    <div class="panel"><p>No favourites yet. On <a href="/Centre/Search">Find an assessor</a> or an assessor's profile, press <strong>Add to favourites</strong>.</p></div>
+    <div class="panel lift empty"><span class="stat-icon tone-3"><partial name="_Icon" model="@("star")" /></span><p>No favourites yet. On <a href="/Centre/Search">Find an assessor</a> or an assessor's profile, press <strong>Add to favourites</strong>.</p></div>
 }
 else
 {

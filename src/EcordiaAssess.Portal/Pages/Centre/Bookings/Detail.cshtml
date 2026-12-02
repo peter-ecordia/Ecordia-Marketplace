@@ -8,7 +8,7 @@
 <div class="head">
     <div><h1>@b.Title</h1><p class="muted">@b.Reference · with <a href="/Centre/Assessor/@a.Id">@a.DisplayName</a> · asked by @b.RequestedByName on @b.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</p></div>
     <div class="actions">
-        @if (Model.ThreadId is { } tid) { <a class="btn" href="/Centre/Messages/@tid">Messages@if (Model.ThreadUnread > 0) { <span class="badge">@Model.ThreadUnread<span class="sr-only"> unread</span></span> }</a> }
+        @if (Model.ThreadId is { } tid) { <a class="btn" href="/Centre/Messages/@tid">Messages @if (Model.ThreadUnread > 0) { <span class="badge">@Model.ThreadUnread<span class="sr-only"> unread</span></span> }</a> }
         <partial name="_Status" model="b.Status" />
     </div>
 </div>

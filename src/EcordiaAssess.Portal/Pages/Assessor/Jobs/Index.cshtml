@@ -9,7 +9,7 @@
     </select></label>
     <button class="btn" type="submit">Show</button>
 </form></div>
-@if (Model.List.Count == 0) { <div class="panel"><p>No bookings here. Centres find you through search once your listing is paid and your profile is set up.</p></div> }
+@if (Model.List.Count == 0) { <div class="panel lift empty"><span class="stat-icon tone-1"><partial name="_Icon" model="@("briefcase")" /></span><p>No bookings here. Centres find you through search once your listing is paid and your profile is set up.</p></div> }
 else
 {
     <div class="table-wrap"><table class="data">
@@ -18,7 +18,7 @@ else
         @foreach (var (b, centre, quote) in Model.List)
         {
             <tr><td><a href="/Assessor/Jobs/@b.Id">@b.Title</a><br /><span class="muted small">@b.Reference · @(b.Mode == "remote" ? "Remote" : "In person")</span></td>
-                <td>@centre</td><td><partial name="_Status" model="b.Status" /></td>
+                <td><span class="who-cell"><partial name="_Avatar" model="centre" />@centre</span></td><td><partial name="_Status" model="b.Status" /></td>
                 <td class="small">@(b.Status switch {
                     BookingStatus.Requested => $"Reply by {b.RespondByUtc.ToLocalTime():d MMM, HH:mm}",
                     BookingStatus.FixRequested => $"Fix by {b.FixDueUtc?.ToLocalTime():d MMM}",

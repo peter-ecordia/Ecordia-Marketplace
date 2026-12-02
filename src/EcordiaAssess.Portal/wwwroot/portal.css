@@ -36,7 +36,7 @@
     --secret-bg: #fff8d6;
     --chart: #2f7fc4;
     --chart-grid: #e4e4f2;
-    --radius: 8px;
+    --radius: 12px;
     color-scheme: light;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     font-size: 93.75%;
@@ -504,9 +504,8 @@ form.inline { display: inline; margin: 0; }
 .send-box .send-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .send-box .attach { margin: 0; }
 .send-box .attach summary { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; cursor: pointer; color: var(--accent); font-weight: 600; }
-@media (min-width: 900px) and (min-height: 700px) {
-    .send-box.sticky { position: sticky; bottom: 12px; z-index: 2; }
-}
+/* The send box is not fixed to the screen: it would cover messages and their buttons (WCAG 2.2 2.4.11). */
+
 @media (max-width: 639px) {
     .welcome { padding: 18px; }
     .welcome h1 { font-size: 1.4rem; }
@@ -544,3 +543,70 @@ h1, h2, .welcome h1 { letter-spacing: -0.01em; }
 .send-box label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
 .send-box label.field .hint { font-weight: 400; }
 .send-box textarea { max-width: none; }
+
+/* ---- New look on every page (Peter, 2 Dec 2026: "roll it out"). ---- */
+.panel, .card, .inbox, .invoice, .profile-card { box-shadow: var(--shadow); }
+.card { transition: border-color .12s ease, transform .12s ease; }
+a.card:hover { border-color: var(--accent); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) { .card, a.card:hover { transition: none; transform: none; } }
+.panel h2 { font-size: 1.15rem; }
+.btn { border-radius: 8px; }
+.head h1 { font-size: 1.6rem; }
+
+/* Tables: a rounded, lifted box with a tinted heading row. */
+table.data { border: 1px solid var(--line); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; overflow: hidden; box-shadow: var(--shadow); }
+table.data thead th { background: var(--row-hover); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.75rem; }
+table.data tbody tr:last-child > * { border-bottom: 0; }
+table.data.stacked { border: 0; box-shadow: none; overflow: visible; }
+table.data.stacked tr { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 8px; box-shadow: var(--shadow); }
+table.data.stacked tr:last-child { border-bottom: 1px solid var(--line); }
+
+/* Booking progress: circles joined by a line, done steps ticked. */
+.steps { gap: 0; counter-reset: step; margin: 4px 0 20px; flex-wrap: nowrap; padding: 4px 2px 6px; }
+.steps li { counter-increment: step; flex: 1 1 0; min-width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; position: relative; padding: 0 4px; background: none; border: 0; border-radius: 0; font-size: 0.82rem; color: var(--muted); }
+.steps li::before { content: counter(step); display: grid; place-content: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--field-line); background: var(--panel); color: var(--ink); font-weight: 700; position: relative; z-index: 1; }
+.steps li + li::after { content: ""; position: absolute; top: 15px; right: calc(50% + 15px); width: calc(100% - 30px); height: 2px; background: var(--field-line); }
+.steps li.done { background: none; border: 0; color: var(--ink); }
+.steps li.done::before { content: "✓"; background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.steps li.done + li::after, .steps li.now::after { background: var(--ok); }
+.steps li.now { background: none; border: 0; color: var(--ink); font-weight: 700; }
+.steps li.now::before { background: var(--accent-fill); border-color: var(--accent-edge); color: var(--accent-ink); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* Inbox rows with avatars */
+.inbox a { flex-direction: row; align-items: center; gap: 12px; }
+.inbox .inbox-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.inbox li:first-child a { border-radius: var(--radius) var(--radius) 0 0; }
+.inbox li:last-child a { border-radius: 0 0 var(--radius) var(--radius); }
+
+/* Profile page head and public pages */
+.profile-head { display: flex; gap: 16px; align-items: center; }
+.profile-head .avatar { width: 64px; height: 64px; font-size: 1.3rem; }
+.profile-head h1 { margin: 0; }
+.profile-head p { margin: 2px 0 0; }
+.hero { border: 0; border-radius: 16px; padding: 40px 36px; background: linear-gradient(120deg, var(--welcome-a), var(--welcome-b));
+    --panel: #1b1f4e; --ink: #ffffff; --muted: #c9c8e0; --accent: #9fcaf2; --row-hover: #2a2f6b; --field-line: #9a99c4;
+    --accent-fill: #58a6e6; --accent-edge: #58a6e6; --accent-ink: #1b1f4e; --focus: #9ccbff; color: var(--ink); }
+.hero .eyebrow { color: #9fcaf2; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; font-weight: 700; margin: 0 0 8px; }
+.hero h1 { font-size: 2.2rem; line-height: 1.15; max-width: 780px; }
+.hero .btn:not(.primary) { background: transparent; }
+.hero .actions .btn { min-height: 44px; padding: 8px 18px; }
+.feature-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.feature-list li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.feature-list .stat-icon { width: 40px; height: 40px; border-radius: 10px; }
+.sign-card { max-width: 520px; margin: 32px auto; }
+.sign-card .brand-big { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; margin-bottom: 12px; }
+.sign-card .brand-big .brand-mark { width: 36px; height: 36px; font-size: 1.1rem; }
+.checklist-bar { height: 10px; border-radius: 999px; background: var(--row-hover); border: 1px solid var(--field-line); overflow: hidden; margin: 4px 0 14px; }
+.checklist-bar span { display: block; height: 100%; background: var(--ok); }
+@media (max-width: 639px) {
+    .hero { padding: 24px 20px; }
+    .hero h1 { font-size: 1.6rem; }
+    .steps li { min-width: 0; font-size: 0.72rem; padding: 0 1px; overflow-wrap: anywhere; }
+}
+.who-cell { display: inline-flex; align-items: center; gap: 8px; }
+.who-cell .avatar { width: 30px; height: 30px; font-size: 0.72rem; }
+/* Sign-in, sign-up and choose pages: one lifted card with a sky top edge. */
+.narrow > .panel, .narrow > form.panel { padding: 22px 24px; border-top: 4px solid var(--accent-fill); }
+.narrow > h1 { font-size: 1.6rem; }
+/* Chips on the navy band and hero: white words on a see-through white tint (at least 9:1). */
+.welcome .chip, .hero .chip { background: rgba(255, 255, 255, 0.12); color: #ffffff; border-color: rgba(255, 255, 255, 0.55); }

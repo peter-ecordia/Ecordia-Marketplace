@@ -10,3 +10,4 @@ appsettings.Local.json
 .env.local
 tests/e2e/report/
 tests/e2e/results/
+tests/e2e/screenshots/

@@ -10,7 +10,7 @@
     <label>Search <input type="search" name="q" value="@Model.Q" placeholder="Title or reference" /></label>
     <button class="btn" type="submit">Show</button>
 </form></div>
-@if (Model.List.Count == 0) { <div class="panel"><p>No bookings here. <a href="/Centre/Search">Find an assessor</a>.</p></div> }
+@if (Model.List.Count == 0) { <div class="panel lift empty"><span class="stat-icon tone-1"><partial name="_Icon" model="@("briefcase")" /></span><p>No bookings here. <a href="/Centre/Search">Find an assessor</a>.</p></div> }
 else
 {
     <div class="table-wrap"><table class="data">
@@ -19,7 +19,7 @@ else
         @foreach (var (b, assessor) in Model.List)
         {
             <tr><td><a href="/Centre/Bookings/@b.Id">@b.Title</a><br /><span class="muted small">@b.Reference · @b.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</span></td>
-                <td>@assessor</td><td><partial name="_Status" model="b.Status" /></td><td>@b.RequestedByName</td>
+                <td><span class="who-cell"><partial name="_Avatar" model="assessor" />@assessor</span></td><td><partial name="_Status" model="b.Status" /></td><td>@b.RequestedByName</td>
                 <td class="num">@Money.Format(b.CapturedPence ?? b.HoldPence)</td></tr>
         }
         </tbody>

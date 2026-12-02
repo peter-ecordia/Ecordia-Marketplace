@@ -1,16 +1,45 @@
 @page
 @model PlatformHomeModel
-@{ ViewData["Title"] = "Platform"; }
-<h1>Ecordia Assess platform</h1>
-<div class="cards">
-    <a class="card" href="/Platform/Assessors?show=listed"><div class="v">@Model.Listed</div><div class="l">Assessors listed</div></a>
-    <a class="card" href="/Platform/Assessors?show=unpaid"><div class="v">@Model.Unpaid</div><div class="l">Signed up, not paid</div></a>
-    <a class="card" href="/Platform/Assessors?show=verified"><div class="v">@Model.Verified</div><div class="l">Verified</div></a>
-    <a class="card" href="/Platform/Centres"><div class="v">@Model.Centres</div><div class="l">Centres</div></a>
-    <a class="card" href="/Platform/Centres"><div class="v">@Model.OpenBookings</div><div class="l">Open bookings</div></a>
-    <a class="card" href="/Platform/Centres"><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on cards now</div></a>
-    <a class="card" href="/Platform/Centres"><div class="v">@Money.Format(Model.Fees)</div><div class="l">Booking fees, 12 months (incl VAT)</div></a>
-    <a class="card" href="/Platform/Problems"><div class="v">@Model.Problems</div><div class="l">Open problem reports</div></a>
-    <a class="card" href="/Platform/Partners"><div class="v">@Model.FailedWebhooks</div><div class="l">Webhooks not delivered</div></a>
-</div>
+@{
+    ViewData["Title"] = "Platform";
+    var first = Ui.FirstName(Model.Session.Name);
+    var attention = Model.Problems + Model.FailedWebhooks;
+}
+<section class="welcome" aria-labelledby="welcome-title">
+    <div>
+        <p class="eyebrow">@Ui.Greeting(DateTime.UtcNow)@(first.Length > 0 ? $", {first}" : "") · Platform</p>
+        <h1 id="welcome-title">Ecordia Assess platform</h1>
+        <p class="next"><partial name="_Icon" model="@(attention > 0 ? "bell" : "check")" />
+            @if (attention > 0) { <span><strong>@Model.Problems open problem report@(Model.Problems == 1 ? "" : "s")</strong> and @Model.FailedWebhooks webhook@(Model.FailedWebhooks == 1 ? "" : "s") not delivered.</span> }
+            else { <span>No open problem reports and every webhook delivered.</span> }
+        </p>
+    </div>
+    <div class="welcome-actions">
+        <a class="btn" href="/Platform/Prices">Prices and fees</a>
+        <a class="btn primary" href="/Platform/Problems">Problem reports</a>
+    </div>
+</section>
 @if (Model.PricesMissing) { <div class="note">Listing prices aren't set yet, so assessors can't pay. <a href="/Platform/Prices">Set the prices</a>.</div> }
+<div class="cards stats">
+    <a class="card stat" href="/Platform/Assessors?show=listed"><span class="stat-icon tone-0"><partial name="_Icon" model="@("briefcase")" /></span><div><div class="v">@Model.Listed</div><div class="l">Assessors listed</div></div></a>
+    <a class="card stat" href="/Platform/Assessors?show=unpaid"><span class="stat-icon tone-5"><partial name="_Icon" model="@("clock")" /></span><div><div class="v">@Model.Unpaid</div><div class="l">Signed up, not paid</div></div></a>
+    <a class="card stat" href="/Platform/Assessors?show=verified"><span class="stat-icon tone-4"><partial name="_Icon" model="@("shield")" /></span><div><div class="v">@Model.Verified</div><div class="l">Verified</div></div></a>
+    <a class="card stat" href="/Platform/Centres"><span class="stat-icon tone-2"><partial name="_Icon" model="@("pin")" /></span><div><div class="v">@Model.Centres</div><div class="l">Centres</div></div></a>
+    <a class="card stat" href="/Platform/Centres"><span class="stat-icon tone-1"><partial name="_Icon" model="@("play")" /></span><div><div class="v">@Model.OpenBookings</div><div class="l">Open bookings</div></div></a>
+    <a class="card stat" href="/Platform/Centres"><span class="stat-icon tone-5"><partial name="_Icon" model="@("lock")" /></span><div><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on cards now</div></div></a>
+    <a class="card stat" href="/Platform/Centres"><span class="stat-icon tone-0"><partial name="_Icon" model="@("pound")" /></span><div><div class="v">@Money.Format(Model.Fees)</div><div class="l">Booking fees, 12 months (incl VAT)</div></div></a>
+    <a class="card stat@(Model.Problems > 0 ? " hot" : "")" href="/Platform/Problems"><span class="stat-icon tone-3"><partial name="_Icon" model="@("bell")" /></span><div><div class="v">@Model.Problems</div><div class="l">Open problem reports</div></div></a>
+    <a class="card stat@(Model.FailedWebhooks > 0 ? " hot" : "")" href="/Platform/Partners"><span class="stat-icon tone-2"><partial name="_Icon" model="@("send")" /></span><div><div class="v">@Model.FailedWebhooks</div><div class="l">Webhooks not delivered</div></div></a>
+</div>
+<div class="dash-grid">
+    <partial name="_MonthChart" model="@(new MonthChartView("Booking fees by month", "Booking fees by month", Model.FeesByMonth, "/Platform/Centres", "Centres and bookings", "Booking fees taken (including VAT), by the month the booking closed."))" />
+    <section class="panel lift">
+        <h2>Keep an eye on</h2>
+        <ul class="feature-list">
+            <li><span class="stat-icon tone-3"><partial name="_Icon" model="@("shield")" /></span><span><a href="/Platform/Disputes">Disputes</a>: peer reviews waiting for an IQA or an answer.</span></li>
+            <li><span class="stat-icon tone-2"><partial name="_Icon" model="@("chat")" /></span><span><a href="/Platform/MessageReports">Message reports</a>: abuse, threats or illegal content reported in messages.</span></li>
+            <li><span class="stat-icon tone-1"><partial name="_Icon" model="@("file")" /></span><span><a href="/Platform/Registers">Registers</a>: the nightly standards and learning aims feeds.</span></li>
+            <li><span class="stat-icon tone-5"><partial name="_Icon" model="@("calendar")" /></span><span><a href="/Platform/Audit">Audit</a>: who changed what, and when.</span></li>
+        </ul>
+    </section>
+</div>

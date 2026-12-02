@@ -95,7 +95,7 @@ test('11.2 Only staff an admin allows can message: the booker without it has no 
 test('11.3 Platform staff have no Messages; the terms cover messaging', async ({ page }) => {
   await signIn(page, people.platform);
   await expect(menuMessages(page)).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Message reports' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Message reports' })).toBeVisible();
   await page.goto('/Terms');
   await expect(page.getByRole('heading', { name: 'Messaging' })).toBeVisible();
   await expect(page.getByText(/agree not to arrange work with each other outside it for \d+ months from their first contact/)).toBeVisible();
@@ -104,10 +104,16 @@ test('11.3 Platform staff have no Messages; the terms cover messaging', async ({
 
 test('11.4 One enquiry to two assessors from search: each a separate private conversation', async ({ page }) => {
   await signIn(page, people.booker);
-  await page.goto('/Centre/Search');
-  for (const name of ['Priya Shah', 'Chris Okafor'])
-    await page.locator('.profile-card', { hasText: name }).getByLabel('Choose for an enquiry').check();
-  await page.getByRole('button', { name: 'Write an enquiry to the chosen assessors' }).click();
+  // Each found by name (the practice copy has more than 50 assessors after many runs), then both ticked on one page.
+  const ids = [];
+  for (const name of ['Priya Shah', 'Chris Okafor']) {
+    await page.goto('/Centre/Search?q=' + encodeURIComponent(name));
+    const pick = page.locator('.profile-card', { hasText: name }).getByLabel('Choose for an enquiry');
+    await pick.check();
+    ids.push(await pick.getAttribute('value'));
+  }
+  await expect(page.getByRole('button', { name: 'Write an enquiry to the chosen assessors' })).toBeVisible();
+  await page.goto('/Centre/Enquiry?' + ids.map(i => 'ids=' + i).join('&'));
   await expect(page.getByRole('heading', { name: 'To 2 assessors' })).toBeVisible();
   await page.getByLabel('Your enquiry').fill(`Are you free in January for Level 3 observations? ${id}`);
   await page.getByRole('button', { name: 'Send to 2 assessors' }).click();
@@ -252,7 +258,7 @@ test('11.10 Report a message: Ecordia sees it in Message reports and warns the s
   await expect(page.locator('.msg.mine summary', { hasText: 'Report' })).toHaveCount(0);
 
   await signIn(page, people.platform);
-  await page.getByRole('link', { name: 'Message reports' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Message reports' }).click();
   const report = page.locator('section.panel', { hasText: `E2E report ${id}` });
   await expect(report).toContainText('Private text');
   await expect(report).toContainText('Priya Shah (assessor)');

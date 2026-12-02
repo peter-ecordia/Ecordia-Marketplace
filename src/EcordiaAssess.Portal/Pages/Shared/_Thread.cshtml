@@ -50,7 +50,7 @@
 }
 else
 {
-    <form method="post" asp-page-handler="Send" asp-route-id="@c.Id" enctype="multipart/form-data" class="panel send-box sticky" data-send-box data-check-off-platform="@(v.FirstBookingMade ? "false" : "true")">
+    <form method="post" asp-page-handler="Send" asp-route-id="@c.Id" enctype="multipart/form-data" class="panel send-box" data-send-box data-check-off-platform="@(v.FirstBookingMade ? "false" : "true")">
         <label class="field"><span>Your message@(Model.IsCentre ? $" (everyone at {v.Centre.Name} with messaging sees it, with your name)" : "")</span>
             <textarea name="body" rows="4" maxlength="8000">@Model.Draft</textarea></label>
         <p class="hint" data-learner-hint hidden>It looks like this names a learner or gives a ULN. Learner evidence should be shared through the booking's evidence access, not in messages. You can still send it.</p>

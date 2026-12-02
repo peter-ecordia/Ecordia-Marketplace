@@ -18,11 +18,12 @@
     <label class="check" style="flex-direction:row;align-items:center"><input type="checkbox" name="fav" value="true" checked="@Model.FavouritesOnly" /> Favourites only</label>
     <button class="btn primary" type="submit">Search</button>
 </form>
-<div class="results-head"><h2>@Model.Results.Count assessor@(Model.Results.Count == 1 ? "" : "s") found</h2>
+<div class="results-head"><h2>@(Model.More ? $"More than {SearchModel.Shown} assessors found" : $"{Model.Results.Count} assessor{(Model.Results.Count == 1 ? "" : "s")} found")</h2>
     <p class="muted small" style="margin:0;max-width:640px"><partial name="_Icon" model="@("shield")" /> The Verified badge means another centre has checked their credentials; it's only a guide, and your centre stays responsible for its own checks.</p></div>
 <div class="profile-cards">
 @foreach (var c in Model.Results) { <partial name="_AssessorCard" model="new AssessorCardView(c, Model.Favourites.Contains(c.Assessor.Id), Model.Skill, true, null, Model.CanMessage, Model.ReplyMin)" /> }
 </div>
+@if (Model.More) { <div class="note" role="status">Showing the first @SearchModel.Shown, in the order you chose. Choose a standard or learning aim, or add words, to see the rest.</div> }
 @if (Model.Results.Count == 0) { <div class="panel lift empty"><span class="stat-icon tone-2"><partial name="_Icon" model="@("search")" /></span><p>@(Model.FavouritesOnly && Model.Favourites.Count == 0 ? "You have no favourites yet. Search without Favourites only, then press Add to favourites on an assessor." : "No assessors match. Try fewer filters.")</p></div> }
 @if (Model.CanMessage && Model.Results.Count > 0)
 {

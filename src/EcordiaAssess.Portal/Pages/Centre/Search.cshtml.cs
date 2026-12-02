@@ -9,6 +9,9 @@ public sealed class SearchModel(AssessDb db, CentreService centres, SettingsServ
 {
     public List<RegisterEntry> Register { get; private set; } = [];
     public List<AssessorCard> Results { get; private set; } = [];
+    /// <summary>The page shows the first 50; true when more match, so it can say so.</summary>
+    public bool More { get; private set; }
+    public const int Shown = 50;
     public string? Skill { get; private set; }
     public string? Q { get; private set; }
     public string? Mode { get; private set; }
@@ -33,6 +36,8 @@ public sealed class SearchModel(AssessDb db, CentreService centres, SettingsServ
         // Only codes some assessor has chosen, so the list stays short.
         Register = await Db.Register.AsNoTracking().Where(r => !r.Retired && Db.AssessorSkills.Any(s => s.Kind == r.Kind && s.Code == r.Code)).OrderBy(r => r.Title).ToListAsync(ct);
         var parts = Skill?.Split(':', 2);
-        Results = await centres.SearchAsync(new SearchFilter(parts?[0], parts?.ElementAtOrDefault(1), q, mode, verified, Money.Parse(max), Sort, fav ? Centre.Id : null, Centre.Id, Within), ct);
+        Results = await centres.SearchAsync(new SearchFilter(parts?[0], parts?.ElementAtOrDefault(1), q, mode, verified, Money.Parse(max), Sort, fav ? Centre.Id : null, Centre.Id, Within), ct, Shown + 1);
+        More = Results.Count > Shown;
+        if (More) Results = Results.Take(Shown).ToList();
     }
 }

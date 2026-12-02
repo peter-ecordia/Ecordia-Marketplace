@@ -1,0 +1,22 @@
+@model MonthChartView
+@{
+    var max = Math.Max(1, Model.Months.Max(m => m.Pence));
+    var label = $"{Model.Describe}, last 12 months: " + string.Join(", ", Model.Months.Select(m => $"{m.Month:MMMM yyyy} {Money.Format(m.Pence)}"));
+    var total = Model.Months.Sum(m => m.Pence);
+}
+<section class="panel lift">
+    <div class="panel-head"><h2>@Model.Title</h2><a href="@Model.Link">@Model.LinkText</a></div>
+    <svg class="spend-chart" viewBox="0 0 600 190" role="img" aria-label="@label">
+        @for (var g = 0; g <= 2; g++) { var y = 20 + g * 70; <line class="grid-line" x1="0" x2="600" y1="@y" y2="@y" /> }
+        @for (var i = 0; i < Model.Months.Count; i++)
+        {
+            var (month, pence) = Model.Months[i];
+            var h = pence == 0 ? 3 : Math.Max(4, (int)Math.Round(140.0 * pence / max));
+            var x = 8 + i * 49;
+            <rect class="bar@(pence == 0 ? " zero" : "")" x="@x" y="@(160 - h)" width="34" height="@h" rx="4"><title>@month.ToString("MMMM yyyy"): @Money.Format(pence)</title></rect>
+            @:<text x="@(x + 17)" y="180" text-anchor="middle">@month.ToString("MMM")</text>
+        }
+        <text x="596" y="14" text-anchor="end">@Money.Format(total == 0 ? 0 : max)</text>
+    </svg>
+    <p class="muted small">@Model.Footnote @Money.Format(total) in total.</p>
+</section>

@@ -4,8 +4,6 @@
     ViewData["Title"] = "Dashboard";
     var unread = ViewData["Unread"] as int? ?? 0;
     var first = Ui.FirstName(Model.Session.Name);
-    var max = Math.Max(1, Model.SpendByMonth.Max(m => m.Pence));
-    var chartLabel = "Spend by month, last 12 months: " + string.Join(", ", Model.SpendByMonth.Select(m => $"{m.Month:MMMM yyyy} {Money.Format(m.Pence)}"));
 }
 <section class="welcome" aria-labelledby="welcome-title">
     <div>
@@ -50,22 +48,7 @@
                 </ul>
             </section>
         }
-        <section class="panel lift">
-            <div class="panel-head"><h2>Spend by month</h2><a href="/Centre/Reports">Open reports</a></div>
-            <svg class="spend-chart" viewBox="0 0 600 190" role="img" aria-label="@chartLabel">
-                @for (var g = 0; g <= 2; g++) { var y = 20 + g * 70; <line class="grid-line" x1="0" x2="600" y1="@y" y2="@y" /> }
-                @for (var i = 0; i < Model.SpendByMonth.Count; i++)
-                {
-                    var (month, pence) = Model.SpendByMonth[i];
-                    var h = pence == 0 ? 3 : Math.Max(4, (int)Math.Round(140.0 * pence / max));
-                    var x = 8 + i * 49;
-                    <rect class="bar@(pence == 0 ? " zero" : "")" x="@x" y="@(160 - h)" width="34" height="@h" rx="4"><title>@month.ToString("MMMM yyyy"): @Money.Format(pence)</title></rect>
-                    @:<text x="@(x + 17)" y="180" text-anchor="middle">@month.ToString("MMM")</text>
-                }
-                <text x="596" y="14" text-anchor="end">@Money.Format(max == 1 ? 0 : max)</text>
-            </svg>
-            <p class="muted small">Work signed off and charged, by the month it closed. @Money.Format(Model.Spent) in total.</p>
-        </section>
+        <partial name="_MonthChart" model="@(new MonthChartView("Spend by month", "Spend by month", Model.SpendByMonth, "/Centre/Reports", "Open reports", "Work signed off and charged, by the month it closed."))" />
     </div>
     <section class="panel lift">
         <h2>How it works</h2>

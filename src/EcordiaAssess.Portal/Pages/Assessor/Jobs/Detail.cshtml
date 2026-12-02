@@ -8,7 +8,7 @@
 <div class="head">
     <div><h1>@b.Title</h1><p class="muted">@b.Reference · for @v.Centre.Name (@CentreKinds.Label(v.Centre.Kind).ToLowerInvariant()) · asked by @b.RequestedByName</p></div>
     <div class="actions">
-        @if (Model.ThreadId is { } tid) { <a class="btn" href="/Assessor/Messages/@tid">Messages@if (Model.ThreadUnread > 0) { <span class="badge">@Model.ThreadUnread<span class="sr-only"> unread</span></span> }</a> }
+        @if (Model.ThreadId is { } tid) { <a class="btn" href="/Assessor/Messages/@tid">Messages @if (Model.ThreadUnread > 0) { <span class="badge">@Model.ThreadUnread<span class="sr-only"> unread</span></span> }</a> }
         <partial name="_Status" model="b.Status" />
     </div>
 </div>

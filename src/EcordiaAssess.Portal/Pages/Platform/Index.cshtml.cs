@@ -7,6 +7,7 @@ namespace EcordiaAssess.Portal.Pages.Platform;
 
 public sealed class PlatformHomeModel(AssessDb db) : PlatformPage(db)
 {
+    public List<(DateOnly Month, int Pence)> FeesByMonth = [];
     public int Listed, Unpaid, Verified, Centres, OpenBookings, Held, Fees, Problems, FailedWebhooks;
     public bool PricesMissing;
 
@@ -22,6 +23,8 @@ public sealed class PlatformHomeModel(AssessDb db) : PlatformPage(db)
         Held = await Db.Bookings.Where(b => BookingStatus.Held.Contains(b.Status)).SumAsync(b => (int?)b.HoldPence, ct) ?? 0;
         var since = now.AddMonths(-12);
         Fees = await Db.Bookings.Where(b => b.Status == BookingStatus.Completed && b.ClosedUtc >= since).SumAsync(b => (int?)b.FeeTakenPence, ct) ?? 0;
+        var fees = await Db.Bookings.Where(b => b.Status == BookingStatus.Completed && b.ClosedUtc >= since).Select(b => new { b.ClosedUtc, b.FeeTakenPence }).ToListAsync(ct);
+        FeesByMonth = MonthChartView.Group(fees.Select(b => (b.ClosedUtc, (int)(b.FeeTakenPence ?? 0))), DateTime.UtcNow);
         Problems = await Db.ProblemReports.CountAsync(p => p.Status == "open", ct);
         FailedWebhooks = await Db.WebhookDeliveries.CountAsync(d => d.DeliveredUtc == null && d.Attempts >= 3, ct);
         PricesMissing = await Db.Prices.AllAsync(p => p.AmountPence == null, ct);
