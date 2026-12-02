@@ -142,8 +142,12 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
 
 ## Decisions I made that Peter should confirm
 
-1. **Name and colour:** "Ecordia Assess" as Peter wrote it, with a placeholder amber accent and an "A" mark until the
-   product family sheet gives it a logo and colour.
+1. **Name and colour:** "Ecordia Assess" as Peter wrote it, with an "A" mark until the product family sheet gives it a
+   logo. Colours: Ecordia's corporate colours from www.ecordia.co.uk (Peter, 3 Dec 2026: "needs to be in line with our
+   corporate image"): midnight navy header and welcome band, indigo links, sky blue buttons with navy text. A "new look"
+   sample (welcome band, number cards with icons, spend chart, profile-style assessor cards, chat bubbles with day
+   dividers) is on the centre dashboard, search and conversations only, for Peter to approve before it goes everywhere
+   (Script 12). The shared pieces are `Pages/Shared/_Icon.cshtml` (inline icons), `_Avatar.cshtml` and `Infrastructure/Ui.cs`.
 2. **Addresses:** placeholders `assess.ecordia.co.uk` (portal) and `assess-api.ecordia.co.uk` (API) in
    `appsettings.json`.
 3. **Starting figures** (all changeable on Platform › Prices and fees): booking fee 10% or £5; 48 hours to reply;
@@ -190,7 +194,7 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
 
 | What | Why / next step |
 | --- | --- |
-| Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** needs an Ecordia patch using this API. |
+| Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** Planned 2 Dec 2026 (Claude Doc https://claude.ai/artifact/YEoGsv599ZSKA55yv5hKnE): the assessor becomes an additional assessor of the booked learners in Ecordia and assesses in Ecordiapp (no Ecordiapp change); Part A here, Ecordia patch 32. Waits for Peter's six decisions. |
 | Practice IQAs | iqa@assess.test and iqa2@assess.test review disputes on a development copy. |
 | Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
 | Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |
