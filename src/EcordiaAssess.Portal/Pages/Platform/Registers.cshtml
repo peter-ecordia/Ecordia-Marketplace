@@ -2,7 +2,7 @@
 @model RegistersModel
 @{ ViewData["Title"] = "Registers"; }
 <h1>Learning aims and standards</h1>
-<p class="muted">Assessors choose from these, and centres search by them. Import the national registers as CSV: one row per item, <code>code,title,level</code>. Rows missing from a new import are counted as withdrawn but stay choosable: nothing is ever removed.</p>
+<p class="muted">Assessors choose from these, and centres search by them. The nightly routines keep them in step with Skills England, LARS and Ofqual; entries dropped from a feed are counted as withdrawn but stay choosable, and nothing is ever removed. To add or correct a few entries by hand, paste rows below: <code>code,title,level</code>. A by-hand import only adds and updates.</p>
 <div class="cards">
     <div class="card static"><div class="v">@Model.Standards</div><div class="l">Apprenticeship standards</div></div>
     <div class="card static"><div class="v">@Model.Aims</div><div class="l">Learning aims</div></div>

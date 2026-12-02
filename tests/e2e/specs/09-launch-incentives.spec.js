@@ -174,21 +174,27 @@ test('9.6 A new centre gets free bookings: no booking fee, and the quote says ho
   await expect(page.getByText(/2 free bookings left:/)).toBeVisible();
 });
 
-test('9.7 The registers update by hand from the platform; aims follow the date rules; nothing is removed', async ({ page }) => {
+test('9.7 The registers update by hand from the platform (live Skills England, LARS and Ofqual feeds plus the practice ones); aims follow the date rules; nothing is removed', async ({ page }) => {
+  test.setTimeout(300_000);   // the live feeds are large: about 30 seconds
   await signIn(page, people.platform);
   await page.goto('/Platform/Registers');
   await page.getByRole('button', { name: 'Update standards now' }).click();
-  await expect(page.getByText(/Updated: \d+ added, \d+ changed, \d+ withdrawn \(still choosable\)/)).toBeVisible();
+  await expect(page.getByText(/Updated: \d+ added, \d+ changed, \d+ withdrawn \(still choosable\)/)).toBeVisible({ timeout: 120_000 });
   await page.getByRole('button', { name: 'Update learning aims now' }).click();
-  await expect(page.getByText(/Updated: \d+ added, \d+ changed, \d+ withdrawn/)).toBeVisible();
+  await expect(page.getByText(/Updated: \d+ added, \d+ changed, \d+ withdrawn/)).toBeVisible({ timeout: 120_000 });
   await expect(page.locator('table.data tr', { hasText: 'Learning aims' }).first()).toContainText('Done');
 
   await signIn(page, referrer.email);
-  await page.goto('/Assessor/Skills?kind=aim');
+  await page.goto('/Assessor/Skills?kind=aim&q=(practice)');
   await expect(page.getByText('Diploma in Future Care Skills, regulated early (practice)')).toBeVisible();   // regulated, operating later
   await expect(page.getByText('Certificate in Not Yet Started (practice)')).toHaveCount(0);                  // neither date reached
-  await page.goto('/Assessor/Skills?kind=standard');
+  await page.goto('/Assessor/Skills?kind=standard&q=(practice)');
   await expect(page.getByText('Retail manager (practice)')).toBeVisible();                                   // closed standards stay choosable
+  // From the live feeds: a Northern Ireland qualification only Ofqual lists (not in LARS), found by its number.
+  await page.goto('/Assessor/Skills?kind=aim&q=61073398');
+  await expect(page.getByText('OCN NI Level 3 Diploma in Health and Social Care Practice (Northern Ireland)')).toBeVisible();
+  await page.goto('/Assessor/Skills?kind=standard&q=ST0299');
+  await expect(page.getByText('Pharmacy services assistant')).toBeVisible();
 });
 
 test('9.8 A qualification not on the national register shows as such for centres to check', async ({ page }) => {

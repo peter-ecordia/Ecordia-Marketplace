@@ -79,13 +79,16 @@ test('5.4 A new API key is shown once and works; revoked, it stops working', asy
   expect((await api('GET', '/v1/assessors', undefined, { key, centre: null })).status).toBe(401);
 });
 
-test('5.5 Registers import from CSV; codes missing from a new file are retired, not deleted', async ({ page }) => {
+test('5.5 Register rows import by hand from CSV: added and updated only, nothing withdrawn', async ({ page }) => {
   await signIn(page, people.platform);
   await page.goto('/Platform/Registers');
   await page.getByLabel('Register').selectOption('aim');
   await page.getByLabel('Or paste rows').fill('P0000001,Certificate in Health and Social Care (practice),2\nP0000002,Diploma in Care (practice),3\nP0000003,Award in Education and Training (practice),3\nP0000004,Certificate in Assessing Vocational Achievement (practice),3\nP0000099,"Award in Testing, with a comma (practice)",1');
+  const withdrawn = Number(await page.locator('.card', { hasText: 'Withdrawn from a feed' }).locator('.v').textContent());
   await page.getByRole('button', { name: 'Import' }).click();
-  await expect(page.getByText(/Imported: \d+ added, \d+ updated, \d+ retired/)).toBeVisible();
+  await expect(page.getByText(/Imported: \d+ added, \d+ updated\. Nothing is withdrawn by a by-hand import\./)).toBeVisible();
+  // Must NOT: five pasted rows never withdraw the rest of the national list (a pasted withdrawn row comes back).
+  expect(Number(await page.locator('.card', { hasText: 'Withdrawn from a feed' }).locator('.v').textContent())).toBeLessThanOrEqual(withdrawn);
 });
 
 test('5.6 Every platform action is in the audit trail', async ({ page }) => {

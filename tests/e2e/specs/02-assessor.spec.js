@@ -48,7 +48,7 @@ test('2.2 Rates are required; profile, what they assess and credentials save', a
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Profile saved.')).toBeVisible();
 
-  await page.goto('/Assessor/Skills');
+  await page.goto('/Assessor/Skills?q=(practice)');
   await page.getByLabel('Customer service practitioner (practice)').check();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved. Centres searching for these will find you.')).toBeVisible();

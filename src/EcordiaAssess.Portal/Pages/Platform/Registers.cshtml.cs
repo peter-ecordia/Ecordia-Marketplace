@@ -40,7 +40,7 @@ public sealed class RegistersModel(AssessDb db, PlatformService platform, Regist
             using var reader = new StreamReader(file.OpenReadStream());
             csv = await reader.ReadToEndAsync(ct);
         }
-        var (added, updated, retired) = await platform.ImportRegisterAsync(kind, csv, By, ct);
-        return Done($"Imported: {added} added, {updated} updated, {retired} retired.");
+        var (added, updated) = await platform.ImportRegisterAsync(kind, csv, By, ct);
+        return Done($"Imported: {added} added, {updated} updated. Nothing is withdrawn by a by-hand import.");
     });
 }

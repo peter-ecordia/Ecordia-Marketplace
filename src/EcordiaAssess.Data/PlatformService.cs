@@ -215,10 +215,11 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
     }
 
     /// <summary>
-    /// Imports a register as CSV lines "code,title,level" (LARS learning aims, or Skills England standards). Adds new
-    /// rows and updates titles; rows not in the file are marked retired, never deleted (assessors may have chosen them).
+    /// Imports register rows by hand as CSV lines "code,title,level": adds new rows and updates titles. A by-hand import
+    /// is a top-up, not the whole register, so it never withdraws anything: only the nightly routines, which read the
+    /// whole national feeds, count missing entries as withdrawn (pasting 5 rows once marked all 146,000 live aims).
     /// </summary>
-    public async Task<(int Added, int Updated, int Retired)> ImportRegisterAsync(string kind, string csv, string by, CancellationToken ct)
+    public async Task<(int Added, int Updated)> ImportRegisterAsync(string kind, string csv, string by, CancellationToken ct)
     {
         if (kind is not ("aim" or "standard")) throw ApiProblem.Invalid("Choose learning aims or standards.");
         var rows = new Dictionary<string, (string Title, string? Level)>(StringComparer.OrdinalIgnoreCase);
@@ -231,8 +232,9 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
             rows[code] = (cells[1].Trim(), cells.Count > 2 ? cells[2].Trim() : null);
         }
         if (rows.Count == 0) throw ApiProblem.Invalid("No rows found. Each line should be: code, title, level.");
-        var existing = await db.Register.Where(r => r.Kind == kind).ToDictionaryAsync(r => r.Code, ct);
-        int added = 0, updated = 0, retired = 0;
+        var codes = rows.Keys.ToList();
+        var existing = await db.Register.Where(r => r.Kind == kind && codes.Contains(r.Code)).ToDictionaryAsync(r => r.Code, StringComparer.OrdinalIgnoreCase, ct);
+        int added = 0, updated = 0;
         foreach (var (code, (title, level)) in rows)
         {
             if (existing.TryGetValue(code, out var e))
@@ -247,10 +249,9 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
                 added++;
             }
         }
-        foreach (var e in existing.Values.Where(e => !rows.ContainsKey(e.Code) && !e.Retired)) { e.Retired = true; retired++; }
-        Audit.Add(db, "platform", by, "register.imported", "register", kind, $"{added} added, {updated} updated, {retired} retired");
+        Audit.Add(db, "platform", by, "register.imported", "register", kind, $"{added} added, {updated} updated");
         await db.SaveChangesAsync(ct);
-        return (added, updated, retired);
+        return (added, updated);
     }
 }
 
