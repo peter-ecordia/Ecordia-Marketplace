@@ -1,17 +1,19 @@
 /* Ecordia Assess portal. Same structure as Ecordiatlas and Ecordiactive's console (top bar, panels, 8px corners, 15px
-   system font), copied from Ecordiactive on 2 Dec 2026, with an amber accent for Ecordia Assess until the product family
-   sheet gives it a colour. Every text colour is at least 4.5:1 and control borders at least 3:1 on their surfaces. */
+   system font), copied from Ecordiactive on 2 Dec 2026. Colours are Ecordia's corporate colours from www.ecordia.co.uk
+   (2 Dec 2026): midnight #1b1f4e, indigo #303090, sky #58a6e6 (deep sky #2f7fc4), text #2a2a44, sub-text #5a5a78.
+   Every text colour is at least 4.5:1 and control borders at least 3:1 on their surfaces. */
 :root {
-    --bg: #f7f5f2;
+    --bg: #f4f4fb;
     --panel: #ffffff;
-    --ink: #1d1a17;
-    --muted: #5f5850;
-    --line: #e3ddd6;
-    --accent: #9a4a00;      /* links, edges and text: 6.26:1 on white, 5.75:1 on the page */
-    --accent-fill: #c26a17; /* main buttons, ticks and switches: edge 3.91:1 on white, 3.60:1 on the page */
-    --accent-ink: #1a0b00;  /* text on the amber fill: 4.92:1; 6.89:1 on the hover */
-    --accent-hover: #d48a45;
-    --accent-soft: #fbeee0;
+    --ink: #2a2a44;
+    --muted: #5a5a78;       /* 6.63:1 on white, 6.05:1 on the page */
+    --line: #dcdcf0;
+    --accent: #303090;      /* indigo: links, edges and text, 10.76:1 on white */
+    --accent-fill: #58a6e6; /* sky: main buttons, as on ecordia.co.uk */
+    --accent-edge: #2f7fc4; /* deep sky: the 2px edge of sky buttons, 4.24:1 on white (sky alone is 2.62:1) */
+    --accent-ink: #1b1f4e;  /* midnight text on sky: 5.92:1 */
+    --accent-hover: #7fbaec;
+    --accent-soft: #e3f0fb;
     --error: #b42318;
     --error-bg: #fdecea;
     --warn: #7a4f00;
@@ -22,7 +24,7 @@
     --info-bg: #e7effb;
     /* Form fields (WCAG 1.4.11): a 2px --field-line border, at least 3.95:1 on every surface a field sits on. */
     --field-bg: var(--panel);
-    --field-line: #6b7a73;
+    --field-line: #7d7ca6;  /* 3.96:1 on white */
     --field-line-hover: var(--accent);
     --field-border: 2px;
     --field-disabled-bg: var(--row-hover);
@@ -30,10 +32,10 @@
     --control-border: var(--field-line);
     --button-border: var(--field-border);
     --focus: #1a5fd0;
-    --row-hover: #f6f1ec;
+    --row-hover: #eef0fa;
     --secret-bg: #fff8d6;
-    --chart: #c26a17;
-    --chart-grid: #ece6df;
+    --chart: #2f7fc4;
+    --chart-grid: #e4e4f2;
     --radius: 8px;
     color-scheme: light;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -43,12 +45,12 @@
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #16130f; --panel: #1e1a16; --ink: #ece6df; --muted: #b5aba0; --line: #3a332c;
-        --accent: #f2b06a; --accent-fill: #f2b06a; --accent-ink: #231000; --accent-hover: #f6c58f; --accent-soft: #3a2612;
+        --bg: #12142e; --panel: #1a1d45; --ink: #ecebf7; --muted: #b9b8d6; --line: #34386a;
+        --accent: #9fcaf2; --accent-fill: #58a6e6; --accent-edge: #58a6e6; --accent-ink: #12142e; --accent-hover: #8ec2f0; --accent-soft: #263063;
         --error: #ff9b91; --error-bg: #3b1715; --warn: #f5c451; --warn-bg: #33270b; --ok: #6fdba5; --ok-bg: #12301f;
         --info: #9cc3ff; --info-bg: #15243b;
-        --field-line: #8a9a92; --focus: #9ccbff; --row-hover: #26201b; --secret-bg: #3a3310;
-        --chart: #e59a52; --chart-grid: #2e2822;
+        --field-line: #8a89b8; --focus: #9ccbff; --row-hover: #22265a; --secret-bg: #3a3310;
+        --chart: #58a6e6; --chart-grid: #2c3064;
         color-scheme: dark;
     }
 }
@@ -99,8 +101,8 @@ a.card:hover { border-color: var(--accent); background: var(--row-hover); }
 /* Buttons take their colours from the tokens above (see the button comment there). */
 .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 13px; border-radius: 6px; border: var(--button-border) solid var(--field-line); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; text-decoration: none; }
 .btn:hover { background: var(--row-hover); border-color: var(--accent); }
-.btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-weight: 600; }
-.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.primary { background: var(--accent-fill); border-color: var(--accent-edge); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-edge); }
 .btn.danger { color: var(--error); border-color: var(--error); }
 .btn.danger:hover { background: var(--error-bg); border-color: var(--error); }
 .btn.small { min-height: 30px; padding: 2px 9px; font-size: 0.875rem; }
@@ -134,7 +136,7 @@ input[type=radio] { border-radius: 50%; }
 input[type=checkbox]::before, input[type=radio]::before { content: ""; width: 11px; height: 11px; transform: scale(0); }
 input[type=checkbox]::before { clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); background-color: var(--accent-ink); }
 input[type=radio]::before { width: 10px; height: 10px; border-radius: 50%; background-color: var(--accent); }
-input[type=checkbox]:checked { background-color: var(--accent-fill); border-color: var(--accent-fill); }
+input[type=checkbox]:checked { background-color: var(--accent-fill); border-color: var(--accent-edge); }
 input[type=radio]:checked { border-color: var(--accent); }
 input[type=checkbox]:checked::before, input[type=radio]:checked::before { transform: scale(1); }
 input[type=checkbox]:checked:disabled { background-color: var(--field-disabled-ink); border-color: var(--field-disabled-ink); }
@@ -391,3 +393,154 @@ form.inline { display: inline; margin: 0; }
 .enquiry-pick { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 600; }
 .enquiry-pick input { width: 22px; height: 22px; }
 .reply-time { font-size: 0.85rem; }
+
+/* ---- New look sample (centre dashboard, search, conversation). Every pair below meets WCAG 2.2 AA in light and dark. ---- */
+:root {
+    --t0-bg: #e3f0fb; --t0-ink: #1d4f80;   /* sky */
+    --t1-bg: #d5efe8; --t1-ink: #0f4f45;   /* teal */
+    --t2-bg: #dde8fb; --t2-ink: #1d3f78;   /* blue */
+    --t3-bg: #f9dfe5; --t3-ink: #7a1f35;   /* rose */
+    --t4-bg: #e0f1e4; --t4-ink: #1f5a2e;   /* green */
+    --t5-bg: #ebe3f7; --t5-ink: #4a2c7a;   /* violet */
+    --welcome-a: #1b1f4e; --welcome-b: #303090;   /* midnight to indigo, as the ecordia.co.uk hero */
+    --bubble-mine: #e3f0fb; --bubble-mine-line: #2f7fc4;
+    --shadow: 0 1px 2px rgba(27, 31, 78, 0.06), 0 4px 14px rgba(27, 31, 78, 0.07);
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --t0-bg: #1d3a5e; --t0-ink: #cfe6fb;
+        --t1-bg: #123c35; --t1-ink: #a6eadb;
+        --t2-bg: #1b2f52; --t2-ink: #bcd4ff;
+        --t3-bg: #4a1b28; --t3-ink: #ffc2d0;
+        --t4-bg: #173a22; --t4-ink: #b2eac0;
+        --t5-bg: #342350; --t5-ink: #dccbff;
+        --welcome-a: #0f1130; --welcome-b: #262a78;
+        --bubble-mine: #263063; --bubble-mine-line: #58a6e6;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+}
+.icon { flex: none; vertical-align: middle; }
+.tone-0 { background: var(--t0-bg); color: var(--t0-ink); }
+.tone-1 { background: var(--t1-bg); color: var(--t1-ink); }
+.tone-2 { background: var(--t2-bg); color: var(--t2-ink); }
+.tone-3 { background: var(--t3-bg); color: var(--t3-ink); }
+.tone-4 { background: var(--t4-bg); color: var(--t4-ink); }
+.tone-5 { background: var(--t5-bg); color: var(--t5-ink); }
+.avatar { display: inline-grid; place-content: center; flex: none; width: 44px; height: 44px; border-radius: 50%; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; }
+.avatar.small { width: 32px; height: 32px; font-size: 0.78rem; }
+
+/* Welcome band */
+.welcome { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: space-between; padding: 22px 24px; margin-bottom: 18px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(120deg, var(--welcome-a), var(--welcome-b)); }
+.welcome h1 { margin: 2px 0 6px; font-size: 1.7rem; letter-spacing: -0.01em; }
+.welcome .eyebrow { margin: 0; color: var(--muted); font-weight: 600; }
+.welcome .next { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1.02rem; }
+.welcome .next .icon { color: var(--accent); }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-actions .btn { min-height: 44px; padding: 8px 18px; }
+
+/* Number cards with icon tiles */
+.cards.stats { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+.card.stat { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 12px; box-shadow: var(--shadow); transition: transform .12s ease, border-color .12s ease; }
+.card.stat:hover { border-color: var(--accent); transform: translateY(-1px); }
+.card.stat .stat-icon { display: grid; place-content: center; flex: none; width: 44px; height: 44px; border-radius: 11px; }
+.card.stat .stat-icon .icon { width: 22px; height: 22px; }
+.card.stat.hot { border: 2px solid var(--accent); background: linear-gradient(120deg, var(--panel), var(--accent-soft)); }
+.card.stat.hot .l { color: var(--ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .card.stat { transition: none; } .card.stat:hover { transform: none; } }
+
+/* Spend chart */
+.dash-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 899px) { .dash-grid { grid-template-columns: 1fr; } }
+.panel.lift { border-radius: 12px; box-shadow: var(--shadow); }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.panel-head h2 { margin: 0; }
+.spend-chart { width: 100%; height: auto; display: block; }
+.spend-chart .bar { fill: var(--chart); }
+.spend-chart .bar.zero { fill: var(--chart-grid); }
+.spend-chart .grid-line { stroke: var(--chart-grid); stroke-width: 1; }
+.spend-chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.how { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; counter-reset: how; }
+.how li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; counter-increment: how; }
+.how li::before { content: counter(how); display: grid; place-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); font-weight: 800; }
+.how strong.step-title { display: block; }
+.need-list .choice { align-items: center; }
+
+/* Assessor cards that read like profiles */
+.profile-card { border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px; gap: 10px; }
+.profile-card:hover { border-color: var(--accent); }
+.pc-top { display: flex; gap: 12px; align-items: flex-start; }
+.pc-top .avatar { width: 52px; height: 52px; font-size: 1.05rem; }
+.pc-who { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.pc-meta { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 0.875rem; }
+.pc-price { text-align: right; flex: none; line-height: 1.15; }
+.pc-price .big { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pc-price .per { color: var(--muted); font-size: 0.8rem; display: block; }
+.pc-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.875rem; color: var(--muted); }
+.pc-facts span { display: inline-flex; align-items: center; gap: 5px; }
+.pc-facts .icon { width: 16px; height: 16px; color: var(--accent); }
+.profile-card .tag { border: 1px solid var(--line); padding: 2px 9px; border-radius: 999px; }
+.profile-card .actions { border-top: 1px solid var(--line); padding-top: 12px; }
+.search-layout .filters { border-radius: 12px; box-shadow: var(--shadow); }
+.results-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
+.results-head h2 { margin: 0; font-size: 1.15rem; }
+
+/* Conversation: chat bubbles, avatars, day dividers */
+.thread { gap: 6px; padding: 4px 0; }
+.thread .msg { position: relative; border-radius: 16px; box-shadow: var(--shadow); max-width: min(680px, 86%); }
+.thread .msg.theirs { align-self: flex-start; border-bottom-left-radius: 4px; margin-left: 42px; }
+.thread .msg.mine { align-self: flex-end; border-bottom-right-radius: 4px; background: var(--bubble-mine); border-color: var(--bubble-mine-line); }
+.thread .msg.system { align-self: flex-start; margin-left: 42px; background: var(--row-hover); }
+.thread .msg.event { box-shadow: none; max-width: 100%; display: flex; align-items: center; gap: 8px; justify-content: center; color: var(--ink); }
+.thread .msg.event .icon { color: var(--accent); width: 16px; height: 16px; }
+.thread .msg > .avatar { position: absolute; left: -42px; bottom: 0; }
+.thread .day { align-self: center; margin: 12px 0 4px; font-size: 0.8rem; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 10px; width: 100%; }
+.thread .day::before, .thread .day::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.thread .msg-head .muted.small { font-size: 0.78rem; }
+.thread .msg.mine .msg-head { justify-content: flex-end; }
+.chat-head { display: flex; gap: 12px; align-items: center; }
+.chat-head h1 { margin: 0; }
+.chat-head p { margin: 2px 0 0; }
+.send-box { border-radius: 14px; box-shadow: var(--shadow); }
+.send-box .send-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.send-box .attach { margin: 0; }
+.send-box .attach summary { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; cursor: pointer; color: var(--accent); font-weight: 600; }
+@media (min-width: 900px) and (min-height: 700px) {
+    .send-box.sticky { position: sticky; bottom: 12px; z-index: 2; }
+}
+@media (max-width: 639px) {
+    .welcome { padding: 18px; }
+    .welcome h1 { font-size: 1.4rem; }
+    .thread .msg { max-width: 92%; }
+    .thread .msg.theirs, .thread .msg.system { margin-left: 0; }
+    .thread .msg > .avatar { display: none; }
+    .pc-price { text-align: left; }
+    .pc-top { flex-wrap: wrap; }
+}
+
+/* Navy header bar and welcome band, as on www.ecordia.co.uk. The colours are set again inside them, so everything in
+   them (links, the place switcher, the menu button, badges) keeps 4.5:1 text and 3:1 edges on navy. */
+.topbar, .welcome {
+    --panel: #1b1f4e; --ink: #ffffff; --muted: #c9c8e0; --line: rgba(255, 255, 255, 0.18);
+    --accent: #9fcaf2; --accent-soft: #303090; --row-hover: #2a2f6b; --field-line: #9a99c4;
+    --accent-fill: #58a6e6; --accent-edge: #58a6e6; --accent-ink: #1b1f4e; --focus: #9ccbff;
+    color: var(--ink);
+}
+.topbar { background: #1b1f4e; border-bottom: 0; }
+.nav a[aria-current="page"] { box-shadow: inset 0 -3px 0 #58a6e6; }
+.brand-mark { border-radius: 50%; }
+@media (prefers-color-scheme: dark) { .topbar { background: #0f1130; border-bottom: 1px solid #34386a; } .topbar { --panel: #0f1130; } }
+.welcome { border: 0; color: var(--ink); }
+.welcome .eyebrow { color: #9fcaf2; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; }
+.welcome .next .icon { color: #9fcaf2; }
+.welcome .btn:not(.primary) { background: transparent; }
+.welcome .btn:not(.primary):hover { background: rgba(255, 255, 255, 0.1); }
+.card.stat.hot { border-color: var(--accent-edge); }
+h1, h2, .welcome h1 { letter-spacing: -0.01em; }
+.empty { display: flex; gap: 14px; align-items: center; }
+.empty p { margin: 0; }
+.stat-icon { display: grid; place-content: center; flex: none; width: 44px; height: 44px; border-radius: 11px; }
+.send-box .attach[open] { flex-basis: 100%; }
+.pc-facts .reply-time { font-size: inherit; }
+.send-box label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.send-box label.field .hint { font-weight: 400; }
+.send-box textarea { max-width: none; }

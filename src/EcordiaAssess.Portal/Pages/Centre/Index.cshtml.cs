@@ -20,6 +20,8 @@ public sealed class CentreHomeModel(AssessDb db, SettingsService settings, Incen
     public List<Booking> NeedYou { get; private set; } = [];
     public int FreeLeft { get; private set; }
     public DateTime? FreeUntil { get; private set; }
+    /// <summary>Spend (captured) in each of the last 12 months, oldest first, for the dashboard chart.</summary>
+    public List<(DateOnly Month, int Pence)> SpendByMonth { get; private set; } = [];
 
     public async Task OnGetAsync(CancellationToken ct)
     {
@@ -34,6 +36,11 @@ public sealed class CentreHomeModel(AssessDb db, SettingsService settings, Incen
         var since = DateTime.UtcNow.AddMonths(-12);
         Favourites = await Db.CentreFavourites.AsNoTracking().CountAsync(f => f.CentreId == Centre.Id, ct);
         Spent = await Db.Bookings.AsNoTracking().Where(b => b.Status == BookingStatus.Completed && b.ClosedUtc >= since).SumAsync(b => (int?)b.CapturedPence, ct) ?? 0;
+        var closed = await Db.Bookings.AsNoTracking().Where(b => b.Status == BookingStatus.Completed && b.ClosedUtc >= since).Select(b => new { b.ClosedUtc, b.CapturedPence }).ToListAsync(ct);
+        var today = DateOnly.FromDateTime(Uk.Local(DateTime.UtcNow));
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        SpendByMonth = Enumerable.Range(0, 12).Select(i => thisMonth.AddMonths(i - 11)).Select(m => (m, closed
+            .Where(b => b.ClosedUtc is { } c && Uk.Local(c).Year == m.Year && Uk.Local(c).Month == m.Month).Sum(b => b.CapturedPence ?? 0))).ToList();
         NeedYou = await Db.Bookings.AsNoTracking().Where(b => action.Contains(b.Status)).OrderBy(b => b.UpdatedUtc).Take(10).ToListAsync(ct);
         var times = await settings.TimesAsync(ct);
         RespondHours = times.RespondHours;

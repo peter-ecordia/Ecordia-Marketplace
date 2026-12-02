@@ -2,12 +2,17 @@
 @{
     var v = Model.View;
     var me = Model.IsCentre ? "centre" : "assessor";
+    var now = DateTime.UtcNow;
+    string? lastDay = null;
 }
 @foreach (var i in v.Items)
 {
+    var when = i.Event?.CreatedUtc ?? i.Message!.CreatedUtc;
+    var day = Ui.Day(when, now);
+    if (day != lastDay) { lastDay = day; <li class="day"><span>@day</span></li> }
     if (i.Event is { } e)
     {
-        <li class="msg event"><span class="muted small">@Uk.Local(e.CreatedUtc).ToString("d MMM yyyy, HH:mm") · Booking step</span><br />@e.Text</li>
+        <li class="msg event"><partial name="_Icon" model="@("calendar")" /><span><span class="muted small">@Uk.Local(e.CreatedUtc).ToString("HH:mm") · Booking step</span><br />@e.Text</span></li>
         continue;
     }
     var m = i.Message!;
@@ -18,10 +23,12 @@
         "assessor" => v.Assessor.DisplayName,
         _ => Model.IsCentre ? (m.SenderAccountId == Model.Session.AccountId ? $"You ({m.SenderName})" : m.SenderName ?? v.Centre.Name) : $"{m.SenderName} · {v.Centre.Name}",
     };
+    var avatarName = m.SenderType == "assessor" ? v.Assessor.DisplayName : m.SenderType == "system" ? v.Assessor.DisplayName : m.SenderName ?? v.Centre.Name;
     <li class="msg @cls" id="m-@m.Id">
+        @if (cls != "mine") { <partial name="_Avatar" model="avatarName" /> }
         <div class="msg-head">
             <strong>@who</strong>
-            <span class="muted small">@Uk.Local(m.CreatedUtc).ToString("d MMM yyyy, HH:mm")</span>
+            <span class="muted small" title="@Uk.Local(m.CreatedUtc).ToString("d MMMM yyyy, HH:mm")">@Uk.Local(m.CreatedUtc).ToString("HH:mm")</span>
             @if (m.Kind == "enquiry") { <span class="chip info">Enquiry</span> }
             @if (m.EditedUtc is not null) { <span class="chip muted">edited</span> }
             @if (m.SentVia == "email") { <span class="chip muted">by email</span> }

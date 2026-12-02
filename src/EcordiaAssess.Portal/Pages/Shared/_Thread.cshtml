@@ -9,10 +9,13 @@
 }
 <p><a href="@Model.Base">← Messages</a></p>
 <div class="head">
-    <div>
+    <div class="chat-head">
+        <partial name="_Avatar" model="v.OtherName" />
+        <div>
         <h1>@v.OtherName</h1>
         @if (b is not null) { <p class="muted">Booking <a href="@bookingUrl">@b.Reference: @b.Title</a>. Its booking steps show here among the messages.</p> }
         else { <p class="muted">General messages@(Model.IsCentre ? $" with {v.OtherName}" : $" with {v.OtherName}"). Messages about a booking are in that booking's own thread.</p> }
+        </div>
     </div>
     <div class="actions">
         @if (b is not null && v.GeneralId is { } g) { <a class="btn" href="@Model.Base/@g">General messages</a> }
@@ -47,14 +50,18 @@
 }
 else
 {
-    <form method="post" asp-page-handler="Send" asp-route-id="@c.Id" enctype="multipart/form-data" class="panel send-box" data-send-box data-check-off-platform="@(v.FirstBookingMade ? "false" : "true")">
+    <form method="post" asp-page-handler="Send" asp-route-id="@c.Id" enctype="multipart/form-data" class="panel send-box sticky" data-send-box data-check-off-platform="@(v.FirstBookingMade ? "false" : "true")">
         <label class="field"><span>Your message@(Model.IsCentre ? $" (everyone at {v.Centre.Name} with messaging sees it, with your name)" : "")</span>
             <textarea name="body" rows="4" maxlength="8000">@Model.Draft</textarea></label>
         <p class="hint" data-learner-hint hidden>It looks like this names a learner or gives a ULN. Learner evidence should be shared through the booking's evidence access, not in messages. You can still send it.</p>
         <p class="hint" data-off-platform-hint hidden>Before your first booking together: payment protection and the dispute process only apply to bookings made through the marketplace. You can still send it.</p>
-        <label class="field"><span>Attach files (optional)</span><input type="file" name="files" multiple accept="@Files.Accept" />
-            <span class="hint">@Files.AllowedList, up to @Model.AttachmentMb MB each, up to 5. Files are virus-checked before they're delivered. Share learner evidence through the booking, not here.</span></label>
-        <button class="btn primary" type="submit">Send</button>
+        <div class="send-row">
+            <details class="attach"><summary><partial name="_Icon" model="@("paperclip")" />Attach files</summary>
+                <label class="field"><span>Attach files (optional)</span><input type="file" name="files" multiple accept="@Files.Accept" />
+                    <span class="hint">@Files.AllowedList, up to @Model.AttachmentMb MB each, up to 5. Files are virus-checked before they're delivered. Share learner evidence through the booking, not here.</span></label>
+            </details>
+            <button class="btn primary" type="submit"><partial name="_Icon" model="@("send")" />Send</button>
+        </div>
     </form>
 }
 

@@ -143,7 +143,7 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
 ## Decisions I made that Peter should confirm
 
 1. **Name and colour:** "Ecordia Assess" as Peter wrote it, with an "A" mark until the product family sheet gives it a
-   logo. Colours: Ecordia's corporate colours from www.ecordia.co.uk (Peter, 3 Dec 2026: "needs to be in line with our
+   logo. Colours: Ecordia's corporate colours from www.ecordia.co.uk (Peter, 2 Dec 2026: "needs to be in line with our
    corporate image"): midnight navy header and welcome band, indigo links, sky blue buttons with navy text. A "new look"
    sample (welcome band, number cards with icons, spend chart, profile-style assessor cards, chat bubbles with day
    dividers) is on the centre dashboard, search and conversations only, for Peter to approve before it goes everywhere

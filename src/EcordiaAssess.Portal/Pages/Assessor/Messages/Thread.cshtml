@@ -1,3 +1,4 @@
 @page "/Assessor/Messages/{id:guid}"
 @model AssessorThreadModel
+@{ ViewData["Title"] = Model.View is { } tv ? $"Messages with {tv.OtherName}" : "Messages"; }
 <partial name="_Thread" model="Model" />

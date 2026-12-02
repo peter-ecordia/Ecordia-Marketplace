@@ -1,37 +1,80 @@
 @page
 @model CentreHomeModel
-@{ ViewData["Title"] = "Dashboard"; }
-<div class="head"><h1>@Model.Centre.Name</h1><a class="btn primary" href="/Centre/Search">Find an assessor</a></div>
-<div class="cards">
-    <a class="card" href="/Centre/Bookings?show=action"><div class="v">@Model.Action</div><div class="l">Need you (quotes, changes, work to review)</div></a>
-    <a class="card" href="/Centre/Bookings?show=waiting"><div class="v">@Model.Waiting</div><div class="l">Waiting for a quote</div></a>
-    <a class="card" href="/Centre/Bookings?show=active"><div class="v">@Model.Active</div><div class="l">Booked or in progress</div></a>
-    <a class="card" href="/Centre/Bookings?show=closed"><div class="v">@Model.Completed</div><div class="l">Completed</div></a>
-    <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on your card now</div></a>
-    <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Spent)</div><div class="l">Spent in the last 12 months</div></a>
-    @if (Model.CanMessage) { <a class="card" href="/Centre/Messages?show=unread"><div class="v">@(ViewData["Unread"] as int? ?? 0)</div><div class="l">Unread messages</div></a> }
-    <a class="card" href="/Centre/Favourites"><div class="v">@Model.Favourites</div><div class="l">Favourite assessors</div></a>
+@{
+    ViewData["Title"] = "Dashboard";
+    var unread = ViewData["Unread"] as int? ?? 0;
+    var first = Ui.FirstName(Model.Session.Name);
+    var max = Math.Max(1, Model.SpendByMonth.Max(m => m.Pence));
+    var chartLabel = "Spend by month, last 12 months: " + string.Join(", ", Model.SpendByMonth.Select(m => $"{m.Month:MMMM yyyy} {Money.Format(m.Pence)}"));
+}
+<section class="welcome" aria-labelledby="welcome-title">
+    <div>
+        <p class="eyebrow">@Ui.Greeting(DateTime.UtcNow)@(first.Length > 0 ? $", {first}" : "")</p>
+        <h1 id="welcome-title">@Model.Centre.Name</h1>
+        <p class="next"><partial name="_Icon" model="@(Model.Action > 0 ? "bell" : "check")" />
+            @if (Model.Action > 0) { <span><strong>@Model.Action booking@(Model.Action == 1 ? "" : "s") need@(Model.Action == 1 ? "s" : "") you</strong>: quotes to approve, changes or work to review.</span> }
+            else if (Model.Waiting > 0) { <span>Nothing needs you. @Model.Waiting request@(Model.Waiting == 1 ? " is" : "s are") waiting for a quote.</span> }
+            else { <span>Nothing needs you right now.</span> }
+        </p>
+    </div>
+    <div class="welcome-actions">
+        @if (Model.Action > 0) { <a class="btn" href="/Centre/Bookings?show=action">See what needs you</a> }
+        <a class="btn primary" href="/Centre/Search"><partial name="_Icon" model="@("search")" />Find an assessor</a>
+    </div>
+</section>
+
+<div class="cards stats">
+    <a class="card stat@(Model.Action > 0 ? " hot" : "")" href="/Centre/Bookings?show=action"><span class="stat-icon tone-0"><partial name="_Icon" model="@("bell")" /></span><div><div class="v">@Model.Action</div><div class="l">Need you (quotes, changes, work to review)</div></div></a>
+    <a class="card stat" href="/Centre/Bookings?show=waiting"><span class="stat-icon tone-2"><partial name="_Icon" model="@("clock")" /></span><div><div class="v">@Model.Waiting</div><div class="l">Waiting for a quote</div></div></a>
+    <a class="card stat" href="/Centre/Bookings?show=active"><span class="stat-icon tone-1"><partial name="_Icon" model="@("play")" /></span><div><div class="v">@Model.Active</div><div class="l">Booked or in progress</div></div></a>
+    <a class="card stat" href="/Centre/Bookings?show=closed"><span class="stat-icon tone-4"><partial name="_Icon" model="@("check")" /></span><div><div class="v">@Model.Completed</div><div class="l">Completed</div></div></a>
+    <a class="card stat" href="/Centre/Reports"><span class="stat-icon tone-5"><partial name="_Icon" model="@("lock")" /></span><div><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on your card now</div></div></a>
+    <a class="card stat" href="/Centre/Reports"><span class="stat-icon tone-0"><partial name="_Icon" model="@("pound")" /></span><div><div class="v">@Money.Format(Model.Spent)</div><div class="l">Spent in the last 12 months</div></div></a>
+    @if (Model.CanMessage) { <a class="card stat@(unread > 0 ? " hot" : "")" href="/Centre/Messages?show=unread"><span class="stat-icon tone-2"><partial name="_Icon" model="@("chat")" /></span><div><div class="v">@unread</div><div class="l">Unread messages</div></div></a> }
+    <a class="card stat" href="/Centre/Favourites"><span class="stat-icon tone-3"><partial name="_Icon" model="@("star")" /></span><div><div class="v">@Model.Favourites</div><div class="l">Favourite assessors</div></div></a>
 </div>
+
 @if (Model.FreeLeft > 0)
 {
     <div class="note"><strong>@Model.FreeLeft free booking@(Model.FreeLeft == 1 ? "" : "s") left:</strong> no booking fee on your next @(Model.FreeLeft == 1 ? "job" : $"{Model.FreeLeft} jobs") booked by @Model.FreeUntil?.ToLocalTime().ToString("d MMMM yyyy"). You still pay the assessor's quote; they're paid in full.</div>
 }
-@if (Model.NeedYou.Count > 0)
-{
-    <section class="panel">
-        <h2>Waiting for you</h2>
-        <ul class="choices">
-            @foreach (var b in Model.NeedYou) { <li><a class="choice" href="/Centre/Bookings/@b.Id"><span>@b.Title <span class="muted small">@b.Reference</span></span><partial name="_Status" model="b.Status" /></a></li> }
-        </ul>
+
+<div class="dash-grid">
+    <div>
+        @if (Model.NeedYou.Count > 0)
+        {
+            <section class="panel lift need-list">
+                <div class="panel-head"><h2>Waiting for you</h2><a href="/Centre/Bookings?show=action">See all</a></div>
+                <ul class="choices">
+                    @foreach (var b in Model.NeedYou) { <li><a class="choice" href="/Centre/Bookings/@b.Id"><span>@b.Title <span class="muted small">@b.Reference</span></span><partial name="_Status" model="b.Status" /></a></li> }
+                </ul>
+            </section>
+        }
+        <section class="panel lift">
+            <div class="panel-head"><h2>Spend by month</h2><a href="/Centre/Reports">Open reports</a></div>
+            <svg class="spend-chart" viewBox="0 0 600 190" role="img" aria-label="@chartLabel">
+                @for (var g = 0; g <= 2; g++) { var y = 20 + g * 70; <line class="grid-line" x1="0" x2="600" y1="@y" y2="@y" /> }
+                @for (var i = 0; i < Model.SpendByMonth.Count; i++)
+                {
+                    var (month, pence) = Model.SpendByMonth[i];
+                    var h = pence == 0 ? 3 : Math.Max(4, (int)Math.Round(140.0 * pence / max));
+                    var x = 8 + i * 49;
+                    <rect class="bar@(pence == 0 ? " zero" : "")" x="@x" y="@(160 - h)" width="34" height="@h" rx="4"><title>@month.ToString("MMMM yyyy"): @Money.Format(pence)</title></rect>
+                    @:<text x="@(x + 17)" y="180" text-anchor="middle">@month.ToString("MMM")</text>
+                }
+                <text x="596" y="14" text-anchor="end">@Money.Format(max == 1 ? 0 : max)</text>
+            </svg>
+            <p class="muted small">Work signed off and charged, by the month it closed. @Money.Format(Model.Spent) in total.</p>
+        </section>
+    </div>
+    <section class="panel lift">
+        <h2>How it works</h2>
+        <ol class="how">
+            <li><span><strong class="step-title">Find</strong>Search by standard or learning aim and compare profiles, rates and ratings.</span></li>
+            <li><span><strong class="step-title">Request</strong>Choose the learner evidence and send a request. The assessor replies with a quote within @Model.RespondHours hours, or the request lapses.</span></li>
+            <li><span><strong class="step-title">Approve and pay</strong>Approve the quote and pay by card. This places a <strong>hold</strong>, not a charge.</span></li>
+            <li><span><strong class="step-title">Review</strong>When the work is submitted you have @Model.ReviewDays working days to query it on quality grounds. Then the actual amount is charged, never more than the hold.</span></li>
+        </ol>
+        @if (Model.Connected) { <p class="muted small">Your e-portfolio is connected, so you can also book from inside it.</p> }
     </section>
-}
-<section class="panel">
-    <h2>How it works</h2>
-    <ol>
-        <li>Search by standard or learning aim and compare profiles, rates and ratings.</li>
-        <li>Choose the learner evidence and send a request. The assessor replies with a quote within @Model.RespondHours hours, or the request lapses.</li>
-        <li>Approve the quote and pay by card. This places a <strong>hold</strong>, not a charge.</li>
-        <li>When the work is submitted you have @Model.ReviewDays working days to query it on quality grounds. Then the actual amount is charged, never more than the hold.</li>
-    </ol>
-    @if (Model.Connected) { <p class="muted small">Your e-portfolio is connected, so you can also book from inside it.</p> }
-</section>
+</div>

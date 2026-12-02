@@ -1,3 +1,4 @@
 @page "/Centre/Messages/{id:guid}"
 @model CentreThreadModel
+@{ ViewData["Title"] = Model.View is { } tv ? $"Messages with {tv.OtherName}" : "Messages"; }
 <partial name="_Thread" model="Model" />
