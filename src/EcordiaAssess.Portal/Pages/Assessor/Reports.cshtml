@@ -1,0 +1,29 @@
+@page
+@model AssessorReportsModel
+@{ ViewData["Title"] = "Earnings"; var max = Math.Max(1, Model.ByMonth.Count == 0 ? 1 : Model.ByMonth.Max(m => m.Pence)); }
+<h1>Earnings</h1>
+<div class="cards">
+    <div class="card static"><div class="v">@Money.Format(Model.Earned)</div><div class="l">Paid to you (12 months)</div></div>
+    <a class="card" href="/Assessor/Jobs?show=submitted"><div class="v">@Money.Format(Model.Due)</div><div class="l">Payouts due (waiting for review)</div></a>
+    <a class="card" href="/Assessor/Jobs?show=closed"><div class="v">@Model.Completed</div><div class="l">Jobs completed</div></a>
+    <div class="card static"><div class="v">@(Model.Assessor.Rating?.ToString("0.0") ?? "–")</div><div class="l">Average rating (@Model.Assessor.RatingCount)</div></div>
+</div>
+<section class="panel">
+    <h2>Paid each month</h2>
+    @if (Model.ByMonth.Count == 0) { <p>Nothing paid yet.</p> }
+    @foreach (var m in Model.ByMonth)
+    {
+        <div class="bar-row"><span>@m.Month</span><span class="track" aria-hidden="true"><span class="fill" style="display:block;width:@(m.Pence * 100 / max)%"></span></span><span class="num">@Money.Format(m.Pence)</span></div>
+    }
+</section>
+<section class="panel">
+    <h2>Your invoices to centres</h2>
+    @if (Model.Invoices.Count == 0) { <p>None yet.</p> }
+    else
+    {
+        <div class="table-wrap"><table class="data"><thead><tr><th>Invoice</th><th>Centre</th><th>Date</th><th class="num">Total</th></tr></thead><tbody>
+        @foreach (var i in Model.Invoices) { <tr><td><a href="/Invoice/@i.Id">@i.Number</a></td><td>@i.ToName</td><td>@i.IssuedUtc.ToLocalTime().ToString("d MMM yyyy")</td><td class="num">@Money.Format(i.TotalPence)</td></tr> }
+        </tbody></table></div>
+        <p><a class="btn" href="?handler=Csv">Download as CSV</a></p>
+    }
+</section>

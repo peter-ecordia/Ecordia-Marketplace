@@ -1,0 +1,30 @@
+@model Quote
+@{ var claimed = Model.Lines.Any(l => l.ClaimedPence is not null); }
+<table class="quote">
+    <caption class="sr-only">Quote version @Model.Version</caption>
+    <thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Quoted</th>@if (claimed) { <th class="num">Claimed</th> }</tr></thead>
+    <tbody>
+        @foreach (var l in Model.Lines.OrderBy(l => l.SortOrder))
+        {
+            <tr>
+                <td>@l.Label @if (LineKinds.NeedsReceipt(l.Kind)) { <span class="muted small">(receipt needed)</span> }</td>
+                <td class="num">@l.Quantity.ToString("0.##")</td>
+                <td class="num">@Money.Format(l.UnitPence)</td>
+                <td class="num">@Money.Format(l.AmountPence)</td>
+                @if (claimed) { <td class="num">@Money.Format(l.ClaimedPence) @if (l.ClaimedQuantity is { } q && q != l.Quantity) { <span class="muted small">(@q.ToString("0.##"))</span> }</td> }
+            </tr>
+        }
+    </tbody>
+    <tfoot>
+        <tr><td colspan="3">Before VAT</td><td class="num">@Money.Format(Model.SubtotalPence)</td>@if (claimed) { <td></td> }</tr>
+        <tr><td colspan="3">@(Model.VatRate > 0 ? $"VAT at {Model.VatRate * 100:0}% (assessor's VAT number {Model.VatNumber})" : "VAT (the assessor isn't VAT-registered)")</td><td class="num">@Money.Format(Model.VatPence)</td>@if (claimed) { <td></td> }</tr>
+        <tr><td colspan="3">To the assessor</td><td class="num">@Money.Format(Model.TotalPence)</td>@if (claimed) { <td></td> }</tr>
+        <tr><td colspan="3">Ecordia booking fee (@Model.FeePercent.ToString("0.##")% or @Money.Format(Model.FeeMinimumPence), whichever is higher)</td><td class="num">@Money.Format(Model.FeePence)</td>@if (claimed) { <td></td> }</tr>
+        <tr><td colspan="3">VAT at 20% on the booking fee</td><td class="num">@Money.Format(Model.FeeVatPence)</td>@if (claimed) { <td></td> }</tr>
+        <tr class="total"><td colspan="3">Held on the card when approved, including VAT</td><td class="num">@Money.Format(Model.HoldPence)</td>@if (claimed) { <td></td> }</tr>
+    </tfoot>
+</table>
+@if (Model.Lines.Any(l => l.Kind == LineKinds.Hourly)) { <p class="small muted">Hourly work is quoted as a capped maximum: only the hours actually worked are charged.</p> }
+@if (Model.Lines.Any(l => LineKinds.NeedsReceipt(l.Kind))) { <p class="small muted">Other expenses are paid only with a receipt.</p> }
+@if (!string.IsNullOrWhiteSpace(Model.Note)) { <p><strong>Note from the assessor:</strong> @Model.Note</p> }
+@if (!string.IsNullOrWhiteSpace(Model.Reason)) { <p><strong>Why the change is needed:</strong> @Model.Reason</p> }

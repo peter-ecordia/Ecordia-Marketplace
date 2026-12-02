@@ -1,0 +1,2 @@
+@model VerificationView
+<span class="chip @(Model.Verified && !Model.BadgeSuspended ? "verified" : "unverified")" title="@Model.Describe()">@Model.Badge</span>

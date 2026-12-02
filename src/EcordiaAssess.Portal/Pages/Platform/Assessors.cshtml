@@ -1,0 +1,54 @@
+@page
+@model PlatformAssessorsModel
+@{ ViewData["Title"] = "Assessors"; var now = DateTime.UtcNow; }
+<h1>Assessors</h1>
+@if (Model.Selected is { } a)
+{
+    <section class="panel" id="selected">
+        <div class="head"><h2>@a.DisplayName</h2><a class="btn small" href="?show=@Model.Show&q=@Model.Q">Close</a></div>
+        <dl class="summary">
+            <dt>Sign-in</dt><dd>@Model.SelectedEmail</dd>
+            <dt>Status</dt><dd>@AssessorStatus.Label(a.Status)@(a.SuspendedReason is { } r ? $": {r}" : "")</dd>
+            <dt>Paying</dt><dd>@(a.SubscriptionId is not null ? $"By card ({a.SubscriptionItem}, {a.SubscriptionStatus}){(a.CancelAtPeriodEnd ? ", won't renew" : "")}, paid until {a.PaidUntilUtc:d MMM yyyy}" : a.ArrangedUntil is { } au ? $"Arranged with Ecordia until {au:d MMM yyyy} ({a.ArrangedNote})" : "Not paying")</dd>
+            <dt>Verification</dt><dd>@a.Verification.Describe()</dd>
+            <dt>Payouts</dt><dd>@(a.PayoutsReady ? "Ready" : a.ConnectAccountId is null ? "Not started" : "Started, not finished")</dd>
+        </dl>
+        <div class="grid cols-2" style="margin-top:12px">
+            <form method="post" asp-page-handler="Arrange" asp-route-id="@a.Id">
+                <h3>Switch the listing on for someone paying another way</h3>
+                <label class="field"><span>Listed until</span><input type="date" name="until" value="@a.ArrangedUntil?.ToString("yyyy-MM-dd")" /><span class="hint">Leave empty to switch it off.</span></label>
+                <label class="field"><span>How they pay</span><input name="note" value="@a.ArrangedNote" placeholder="For example: invoice INV-1234" /></label>
+                <button class="btn primary" type="submit">Save</button>
+            </form>
+            <div>
+                <h3>Suspend</h3>
+                <form method="post" asp-page-handler="Suspend" asp-route-id="@a.Id">
+                    <label class="field"><span>Reason (for the audit trail)</span><input name="reason" /></label>
+                    <div class="actions">
+                        @if (a.BadgeSuspendedUtc is null) { <button class="btn danger" type="submit" name="what" value="badge-on">Suspend the Verified badge</button> } else { <button class="btn" type="submit" name="what" value="badge-off">Restore the badge</button> }
+                        @if (a.Status != AssessorStatus.Suspended) { <button class="btn danger" type="submit" name="what" value="profile-on">Suspend the profile</button> } else { <button class="btn" type="submit" name="what" value="profile-off">Restore the profile</button> }
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+}
+<form method="get" class="filters" role="search">
+    <label>Show <select name="show" asp-for="Show"><option value="all">Everyone</option><option value="listed">Listed</option><option value="unpaid">Not paid</option><option value="verified">Verified</option><option value="suspended">Suspended</option></select></label>
+    <label>Search <input type="search" name="q" value="@Model.Q" placeholder="Name or email" /></label>
+    <button class="btn" type="submit">Show</button>
+</form>
+<div class="table-wrap"><table class="data">
+    <thead><tr><th>Assessor</th><th>Status</th><th>Paying</th><th>Verified</th><th class="num">Jobs</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    @foreach (var (x, email, jobs) in Model.List)
+    {
+        <tr><td>@x.DisplayName<br /><span class="muted small">@email</span></td>
+            <td><span class="chip @(x.InSearch(now) ? "good" : x.Status == AssessorStatus.Suspended ? "warn" : "muted")">@(x.InSearch(now) ? "In search" : AssessorStatus.Label(x.Status))</span></td>
+            <td class="small">@(x.SubscriptionId is not null ? $"Card, {x.SubscriptionItem}" : x.ArrangedUntil is { } au ? $"Arranged to {au:d MMM yyyy}" : "–")</td>
+            <td><partial name="_Verification" model="x.Verification" /> @if (x.VerifiedCount > 0) { <span class="small muted">(@x.VerifiedCount)</span> }</td>
+            <td class="num">@jobs</td>
+            <td><a class="btn small" href="?id=@x.Id&show=@Model.Show&q=@Model.Q#selected">Manage</a></td></tr>
+    }
+    </tbody>
+</table></div>

@@ -1,0 +1,79 @@
+@page "/Centre/Assessor/{id:guid}"
+@model AssessorProfileModel
+@{ var a = Model.Card.Assessor; ViewData["Title"] = a.DisplayName; var today = DateOnly.FromDateTime(DateTime.UtcNow); }
+<p><a href="/Centre/Search">← Find an assessor</a></p>
+<div class="head">
+    <div><h1>@a.DisplayName</h1>@if (a.Headline is { } h) { <p class="muted">@h</p> }</div>
+    <div class="actions">@if (Model.Bookable) { <a class="btn primary" href="/Centre/Request/@a.Id">Request a quote</a> }</div>
+</div>
+@if (!Model.Bookable) { <div class="note">This assessor isn't taking bookings at the moment.</div> }
+<div class="grid cols-2">
+<section class="panel">
+    <h2>About</h2>
+    <div class="actions" style="margin-bottom:8px"><partial name="_Verification" model="a.Verification" />
+        @if (a.Rating is { } r) { <span class="stars" aria-label="Rated @r out of 5">@BookingView.Stars((int)Math.Round(r))</span> <span class="small muted">@r.ToString("0.0") from @a.RatingCount centre@(a.RatingCount == 1 ? "" : "s")</span> }</div>
+    <p class="small">@a.Verification.Describe()</p>
+    @if (a.Bio is { } bio) { <p style="white-space:pre-wrap">@bio</p> }
+    <dl class="summary">
+        <dt>Assesses</dt><dd>@(a.Remote && a.InPerson ? "Remotely and in person" : a.Remote ? "Remotely" : "In person")</dd>
+        @if (a.InPerson) { <dt>Travels</dt><dd>Up to @(a.TravelMiles ?? 0) miles from @a.Postcode</dd> }
+        @if (a.Availability is { } av) { <dt>Availability</dt><dd>@av</dd> }
+        @if (a.Capacity is { } cap) { <dt>Takes on</dt><dd>Up to @cap bookings at once</dd> }
+        <dt>Jobs done</dt><dd>@Model.Card.Completed</dd>
+    </dl>
+    <h3 style="margin-top:12px">Contact</h3>
+    @if (Model.ContactShared) { <p>@(a.Phone ?? "")@if (a.Phone is not null) { <br /> }<a href="mailto:@(a.ContactEmail ?? Model.Email)">@(a.ContactEmail ?? Model.Email)</a></p> }
+    else { <p class="muted small">Contact details show once a booking with this assessor is confirmed.</p> }
+</section>
+<section class="panel">
+    <h2>Rates <span class="muted small">(@(a.VatRegistered ? "plus VAT at 20%" : "not VAT-registered"))</span></h2>
+    <table class="quote"><tbody>
+        @if (a.HourlyPence is { } hr) { <tr><td>Hourly</td><td class="num">@Money.Format(hr)</td></tr> }
+        @if (a.PerAssessmentPence is { } pa) { <tr><td>Per assessment</td><td class="num">@Money.Format(pa)</td></tr> }
+        @if (a.DayPence is { } dayRate) { <tr><td>Observation day</td><td class="num">@Money.Format(dayRate)</td></tr> }
+        @if (a.HalfDayPence is { } hd) { <tr><td>Observation half-day</td><td class="num">@Money.Format(hd)</td></tr> }
+        @if (a.MileagePence is { } m) { <tr><td>Mileage, per mile</td><td class="num">@Money.Format(m)</td></tr> }
+        @if (a.TravelHourPence is { } t) { <tr><td>Travel time, per hour</td><td class="num">@Money.Format(t)</td></tr> }
+    </tbody></table>
+    <p class="muted small">Ecordia's booking fee is added on top of each quote.</p>
+    <h2 style="margin-top:12px">What they assess</h2>
+    <div class="tags">@foreach (var s in Model.Card.Skills) { <span class="tag">@s.Title (@s.Code)</span> }</div>
+</section>
+<section class="panel">
+    <h2>Qualifications</h2>
+    @if (Model.Qualifications.Count == 0) { <p>None added.</p> }
+    <ul>@foreach (var q in Model.Qualifications) { <li>@q.Title <span class="muted small">(@QualificationKinds.Label(q.Kind)@(q.AwardedOn is { } aw ? $", {aw:yyyy}" : ""))</span> @if (q.FileId is { } f) { <a href="/files/credential/@f" target="_blank">Certificate</a> }</li> }</ul>
+    <h2>Compliance documents</h2>
+    @if (Model.Documents.Count == 0) { <p>None uploaded.</p> }
+    <ul>@foreach (var d in Model.Documents)
+        {
+            var st = Compliance.StateOf(d.ExpiresOn, today);
+            <li>@ComplianceKinds.Label(d.Kind): @d.Title <span class="chip @(st == Compliance.State.Expired ? "warn" : st == Compliance.State.ExpiringSoon ? "action" : "good")">@(st == Compliance.State.Expired ? $"Expired {d.ExpiresOn:d MMM yyyy}" : d.ExpiresOn is { } e ? $"Until {e:d MMM yyyy}" : "Current")</span> @if (d.FileId is { } f) { <a href="/files/credential/@f" target="_blank">Open</a> }</li>
+        }
+    </ul>
+    @if (!Model.Documents.Any(d => d.Kind == "dbs")) { <p class="small">No DBS uploaded: needed for site visits and observations.</p> }
+</section>
+<section class="panel">
+    <h2>Checking credentials</h2>
+    @if (Model.VerifiedByUs) { <p><span class="chip good">Your centre has confirmed this assessor's credentials.</span></p> }
+    else
+    {
+        <p>Checked their certificates and documents yourself? Confirm it. The first centre to do so makes them Verified for other centres; later confirmations are counted.</p>
+        <form method="post" asp-page-handler="Verify" asp-route-id="@a.Id"><button class="btn primary" type="submit" data-confirm="Confirm your centre has checked this assessor's credentials?">I've checked their credentials</button></form>
+    }
+    <details style="margin-top:12px"><summary>Report a problem with this assessor</summary>
+        <form method="post" asp-page-handler="Report" asp-route-id="@a.Id">
+            <label class="field"><span>What's it about</span><select name="reason">@foreach (var r in CentreService.ProblemReasons) { <option value="@r.Key">@r.Label</option> }</select></label>
+            <label class="field"><span>What happened</span><textarea name="detail" rows="4" required></textarea></label>
+            <button class="btn danger" type="submit">Send to Ecordia</button>
+            <p class="muted small">Ecordia can suspend the badge or the profile quickly while it looks into it.</p>
+        </form>
+    </details>
+</section>
+</div>
+@if (Model.Comments.Count > 0)
+{
+    <section class="panel"><h2>What centres said</h2>
+        @foreach (var c in Model.Comments) { <p><span class="stars" aria-label="@c.Stars out of 5">@BookingView.Stars(c.Stars)</span> @c.Comment <span class="muted small">@c.CreatedUtc.ToLocalTime().ToString("MMM yyyy")</span></p> }
+    </section>
+}

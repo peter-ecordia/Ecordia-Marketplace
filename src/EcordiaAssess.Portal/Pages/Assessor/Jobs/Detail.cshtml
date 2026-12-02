@@ -1,0 +1,203 @@
+@page "/Assessor/Jobs/{id:guid}"
+@model JobModel
+@{
+    var v = Model.View; var b = v.Booking;
+    ViewData["Title"] = b.Title;
+}
+<p><a href="/Assessor/Jobs">← Bookings</a></p>
+<div class="head">
+    <div><h1>@b.Title</h1><p class="muted">@b.Reference · for @v.Centre.Name (@CentreKinds.Label(v.Centre.Kind).ToLowerInvariant()) · asked by @b.RequestedByName</p></div>
+    <partial name="_Status" model="b.Status" />
+</div>
+<partial name="_Steps" model="b" />
+
+<div class="grid cols-2">
+<section class="panel">
+    <h2>The request</h2>
+    <dl class="summary">
+        <dt>How</dt><dd>@(b.Mode == "remote" ? "Remote assessment of evidence" : $"In-person observation at {b.Location}")</dd>
+        @if (v.Skill is { } sk) { <dt>@(sk.Kind == "aim" ? "Learning aim" : "Standard")</dt><dd>@sk.Title (@sk.Code)</dd> }
+        <dt>Learners</dt><dd>@b.LearnerCount</dd>
+        @if (b.WantedBy is { } wb) { <dt>Wanted by</dt><dd>@wb.ToString("d MMMM yyyy")</dd> }
+        <dt>Adding evidence</dt><dd>@EvidenceTypes.Describe(b.AllowAdding, b.AddTypes)</dd>
+        @if (b.Status == BookingStatus.Requested) { <dt>Reply by</dt><dd>@b.RespondByUtc.ToLocalTime().ToString("dddd d MMMM, HH:mm") (or it lapses)</dd> }
+    </dl>
+    @if (!string.IsNullOrWhiteSpace(b.Details)) { <p style="white-space:pre-wrap">@b.Details</p> }
+    @if (v.ContactShared)
+    {
+        <h3>Centre contact</h3>
+        <p>@(v.Requester?.FullName ?? b.RequestedByName)@if (v.Requester is { } r) { <br /><a href="mailto:@r.Email">@r.Email</a> }</p>
+    }
+    else { <p class="muted small">The centre's contact details show once the booking is confirmed.</p> }
+</section>
+
+<section class="panel">
+    <h2>Evidence to assess (@v.Evidence.Count)</h2>
+    @if (v.Evidence.Count == 0) { <p>No evidence chosen: this is an observation.</p> }
+    else
+    {
+        <ul class="evidence-list">
+                @foreach (var e in v.Evidence)
+                {
+                    <li><span>@e.Title @if (e.LearnerRef is { } lr) { <span class="muted small">(learner @lr)</span> }</span>
+                        @if (BookingStatus.EvidenceOpen.Contains(b.Status)) { <a class="btn small" href="/Assessor/Jobs/@b.Id?handler=Evidence&amp;evidenceId=@e.Id" rel="noopener">Open<span class="sr-only"> @e.Title</span></a> }</li>
+                }
+            </ul>
+        <p class="muted small">You view evidence in the learner's e-portfolio; it can't be downloaded, and every view is logged. Access ends when the booking does.</p>
+    }
+    @if (v.Guidance.Count > 0)
+    {
+        <h3>Centre guidance</h3>
+        <ul>@foreach (var d in v.Guidance) { <li><a href="/files/booking/@b.Id/@d.Id" target="_blank">@d.Title</a> <span class="muted small">(@d.Kind)</span></li> }</ul>
+        @if (b.GuidanceConfirmedUtc is { } gc) { <p class="small">You confirmed you'd read it on @gc.ToLocalTime().ToString("d MMM yyyy").</p> }
+    }
+</section>
+</div>
+
+@if (v.Current is { } q && b.Status != BookingStatus.Requested)
+{
+    <section class="panel">
+        <h2>@(v.PendingChange is not null ? $"Quote change {q.Version} (waiting for the centre)" : v.Approved is not null ? "Approved quote" : "Your quote")</h2>
+        <partial name="_Quote" model="v.PendingChange ?? v.Approved ?? q" />
+    </section>
+}
+
+@if (b.Status == BookingStatus.Requested)
+{
+    <section class="panel">
+        <h2>Send a quote</h2>
+        @if (!Model.Assessor.PayoutsReady) { <div class="note">Set up <a href="/Assessor/Payouts">payouts</a> before you send a quote, so you can be paid.</div> }
+        <p class="muted small">Put the fee and each expense on its own line, before VAT@(Model.Assessor.VatRegistered ? "; VAT at 20% is added because you're VAT-registered" : ""). Quote hourly work as a capped maximum number of hours. Ecordia's booking fee is added on top for the centre: you receive your full quote.</p>
+        <form method="post" asp-page-handler="Quote" asp-route-id="@b.Id">
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var l = Model.Lines[i];
+                <div class="line-row">
+                    <label>Kind<select name="lines[@i].Kind">@foreach (var k in LineKinds.All) { <option value="@k" selected="@(k == l.Kind)">@LineKinds.Label(k)</option> }</select></label>
+                    <label>Description<input name="lines[@i].Label" value="@l.Label" /></label>
+                    <label>Quantity<input name="lines[@i].Quantity" value="@l.Quantity" inputmode="decimal" /></label>
+                    <label>Rate (£)<input name="lines[@i].Rate" value="@l.Rate" inputmode="decimal" /></label>
+                </div>
+            }
+            <label class="field"><span>Note to the centre (optional)</span><textarea name="note" rows="3">@Model.PostedNote</textarea></label>
+            <button class="btn primary" type="submit">Send quote</button>
+        </form>
+    </section>
+}
+@if (BookingActions.AssessorCanDecline(b.Status))
+{
+    <details class="panel"><summary>Decline this request</summary>
+        <form method="post" asp-page-handler="Decline" asp-route-id="@b.Id">
+            <label class="field"><span>Reason (optional, shown to the centre)</span><input name="reason" maxlength="500" /></label>
+            <button class="btn danger" type="submit">Decline</button>
+        </form>
+    </details>
+}
+
+@if (BookingActions.AssessorCanStart(b.Status))
+{
+    <section class="panel">
+        <h2>Ready to start?</h2>
+        <form method="post" asp-page-handler="Start" asp-route-id="@b.Id">
+            @if (v.Guidance.Count > 0) { <label class="check"><input type="checkbox" name="guidanceRead" value="true" /> <span>I've read the centre's guidance, assessment strategy and standardisation records above.</span></label> }
+            <button class="btn primary" type="submit">Start</button>
+        </form>
+    </section>
+}
+
+@if (BookingActions.AssessorCanSubmit(b.Status) || BookingActions.AssessorCanClaim(b.Status))
+{
+    var claimOnly = b.Status == BookingStatus.CancelClaim;
+    <section class="panel">
+        <h2>@(claimOnly ? "Claim your time and expenses so far" : b.Status == BookingStatus.FixRequested ? "Submit the fix" : "Submit your decision and feedback")</h2>
+        @if (b.Status == BookingStatus.FixRequested && v.Query is { } qy)
+        {
+            <div class="note"><strong>The centre asked for a fix: @QueryGrounds.Label(qy.Ground).</strong><br />@qy.Detail<br />Fix it by @b.FixDueUtc?.ToLocalTime().ToString("dddd d MMMM, HH:mm") to be paid in full.</div>
+        }
+        @if (claimOnly) { <div class="note">The centre cancelled after you started. Claim by @b.FixDueUtc?.ToLocalTime().ToString("dddd d MMMM"): you're paid for time and expenses so far.</div> }
+        <form method="post" asp-page-handler="Submit" asp-route-id="@b.Id" enctype="multipart/form-data">
+            @if (!claimOnly)
+            {
+                <fieldset><legend>Your decision</legend>
+                    @foreach (var d in Decisions.All) { <label class="check"><input type="radio" name="decision" value="@d.Key" checked="@((Model.PostedDecision ?? v.Results.LastOrDefault()?.Decision) == d.Key)" /> <span>@d.Label</span></label> }
+                </fieldset>
+                <label class="field"><span>Feedback for the learner</span><textarea name="feedback" rows="8" style="max-width:none">@(Model.PostedFeedback ?? v.Results.LastOrDefault()?.Feedback)</textarea><span class="hint">This goes back into the learner's portfolio.</span></label>
+            }
+            <h3>What you're claiming</h3>
+            <p class="muted small">Up to the quoted amount on each line. For more, ask for a quote change first. Expenses not covered by a fixed rate need a receipt or aren't paid.</p>
+            @{ var lines = v.Approved?.Lines.OrderBy(l => l.SortOrder).ToList() ?? []; }
+            @for (var i = 0; i < lines.Count; i++)
+            {
+                var l = lines[i];
+                var hasReceipt = v.Receipts.Any(r => r.QuoteLineId == l.Id);
+                <div class="line-row">
+                    <input type="hidden" name="claims[@i].LineId" value="@l.Id" />
+                    <label>@l.Label<span class="muted small">quoted @l.Quantity.ToString("0.##") × @Money.Format(l.UnitPence)</span></label>
+                    <label>Actual @LineKinds.Unit(l.Kind)s<input name="claims[@i].Quantity" value="@(Model.PostedClaims.TryGetValue(l.Id, out var typed) ? typed : (l.ClaimedQuantity ?? (claimOnly ? 0 : l.Quantity)).ToString("0.##"))" inputmode="decimal" /></label>
+                    @if (LineKinds.NeedsReceipt(l.Kind))
+                    {
+                        <label>Receipt @(hasReceipt ? "(uploaded)" : "")<input type="file" name="claims[@i].Receipt" accept="@Files.Accept" /></label>
+                    }
+                </div>
+            }
+            <button class="btn primary" type="submit">@(claimOnly ? "Send claim" : "Submit")</button>
+        </form>
+    </section>
+}
+
+@if (BookingActions.AssessorCanChangeQuote(b.Status))
+{
+    <details class="panel"><summary>Need more hours or an unexpected expense? Ask for a quote change</summary>
+        <p class="muted small">Enter the whole new quote. If the centre approves, the hold on its card goes up to match.</p>
+        <form method="post" asp-page-handler="Change" asp-route-id="@b.Id">
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var l = Model.Lines[i];
+                <div class="line-row">
+                    <label>Kind<select name="lines[@i].Kind">@foreach (var k in LineKinds.All) { <option value="@k" selected="@(k == l.Kind)">@LineKinds.Label(k)</option> }</select></label>
+                    <label>Description<input name="lines[@i].Label" value="@l.Label" /></label>
+                    <label>Quantity<input name="lines[@i].Quantity" value="@l.Quantity" inputmode="decimal" /></label>
+                    <label>Rate (£)<input name="lines[@i].Rate" value="@l.Rate" inputmode="decimal" /></label>
+                </div>
+            }
+            <label class="field"><span>Why it's needed</span><textarea name="reason" rows="3" required>@Model.PostedReason</textarea></label>
+            <button class="btn primary" type="submit">Send quote change</button>
+        </form>
+    </details>
+}
+
+@if (b.Status == BookingStatus.Submitted)
+{
+    <div class="note">Submitted. The centre can query time, receipts or quality until @b.ReviewEndsUtc?.ToLocalTime().ToString("dddd d MMMM, HH:mm"); after that the charge is approved automatically and you're paid.</div>
+}
+
+@if (v.Results.Count > 0)
+{
+    <section class="panel"><h2>What you submitted</h2>
+        @foreach (var r in v.Results) { <p><strong>@(r.Round == 1 ? "First submission" : "After the fix"):</strong> @Decisions.Label(r.Decision) · claimed @Money.Format(r.ClaimPence)</p><p style="white-space:pre-wrap">@r.Feedback</p> }
+    </section>
+}
+
+@if (BookingActions.CentreCanRate(b.Status))
+{
+    var mine = v.Ratings.FirstOrDefault(r => r.From == "assessor");
+    <section class="panel"><h2>Rate the centre</h2>
+        @if (mine is not null) { <p><span class="stars" aria-label="@mine.Stars out of 5">@BookingView.Stars(mine.Stars)</span> @mine.Comment</p> }
+        else
+        {
+            <form method="post" asp-page-handler="Rate" asp-route-id="@b.Id">
+                <fieldset><legend>Stars</legend><div class="actions">@for (var s = 1; s <= 5; s++) { <label class="check"><input type="radio" name="stars" value="@s" /> <span>@s</span></label> }</div></fieldset>
+                <label class="field"><span>Comment (optional)</span><input name="comment" maxlength="1000" /></label>
+                <button class="btn primary" type="submit">Save rating</button>
+            </form>
+        }
+    </section>
+}
+
+@if (v.Invoices.Count > 0)
+{
+    <section class="panel"><h2>Invoices</h2><ul>@foreach (var i in v.Invoices) { <li><a href="/Invoice/@i.Id">@i.Number</a>: @(i.Kind == "work" ? "your invoice to the centre" : "Ecordia's booking fee to the centre") · @Money.Format(i.TotalPence)</li> }</ul></section>
+}
+
+<partial name="_Events" model="v.Events" />
+<partial name="_ButtonHelp" model="Model.ButtonHelp().ToList()" />

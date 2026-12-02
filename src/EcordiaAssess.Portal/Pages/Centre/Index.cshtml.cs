@@ -1,0 +1,39 @@
+using EcordiaAssess.Core;
+using EcordiaAssess.Data;
+using EcordiaAssess.Portal.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcordiaAssess.Portal.Pages.Centre;
+
+public sealed class CentreHomeModel(AssessDb db, SettingsService settings) : CentrePage(db)
+{
+    public int Action { get; private set; }
+    public int Waiting { get; private set; }
+    public int Active { get; private set; }
+    public int Completed { get; private set; }
+    public int Held { get; private set; }
+    public int Spent { get; private set; }
+    public int RespondHours { get; private set; }
+    public int ReviewDays { get; private set; }
+    public bool Connected { get; private set; }
+    public List<Booking> NeedYou { get; private set; } = [];
+
+    public async Task OnGetAsync(CancellationToken ct)
+    {
+        var counts = await Db.Bookings.AsNoTracking().GroupBy(b => b.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
+        int N(params string[] s) => s.Sum(x => counts.GetValueOrDefault(x));
+        string[] action = [BookingStatus.Quoted, BookingStatus.ChangeRequested, BookingStatus.Submitted];
+        Action = N(action);
+        Waiting = N(BookingStatus.Requested);
+        Active = N(BookingStatus.Approved, BookingStatus.InProgress, BookingStatus.FixRequested, BookingStatus.CancelClaim);
+        Completed = N(BookingStatus.Completed);
+        Held = await Db.Bookings.AsNoTracking().Where(b => BookingStatus.Held.Contains(b.Status)).SumAsync(b => (int?)b.HoldPence, ct) ?? 0;
+        var since = DateTime.UtcNow.AddMonths(-12);
+        Spent = await Db.Bookings.AsNoTracking().Where(b => b.Status == BookingStatus.Completed && b.ClosedUtc >= since).SumAsync(b => (int?)b.CapturedPence, ct) ?? 0;
+        NeedYou = await Db.Bookings.AsNoTracking().Where(b => action.Contains(b.Status)).OrderBy(b => b.UpdatedUtc).Take(10).ToListAsync(ct);
+        var times = await settings.TimesAsync(ct);
+        RespondHours = times.RespondHours;
+        ReviewDays = times.ReviewWorkingDays;
+        Connected = await Db.CentreConnections.AsNoTracking().AnyAsync(c => c.CentreId == Centre.Id && c.ConnectedUtc != null && c.RevokedUtc == null, ct);
+    }
+}

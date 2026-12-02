@@ -1,0 +1,48 @@
+@page "/Centre/Request/{id:guid}"
+@model RequestModel
+@{ ViewData["Title"] = "Request a quote"; var a = Model.Assessor; var i = Model.Input; }
+<p><a href="/Centre/Assessor/@a.Id">← @a.DisplayName</a></p>
+<h1>Request a quote from @a.DisplayName</h1>
+<p class="muted">Nothing is charged now. The assessor replies with a quote within @Model.RespondHours hours, or the request lapses.</p>
+@if (Model.Connected) { <div class="note">Your e-portfolio is connected: it's quicker to choose evidence and request from inside it. Here you can type the evidence and paste its links.</div> }
+<form method="post" enctype="multipart/form-data" novalidate>
+<div class="grid cols-2">
+<section class="panel">
+    <h2>What needs assessing</h2>
+    <label class="field"><span>Title</span><input name="Input.Title" value="@i.Title" maxlength="200" required /><span class="hint">For example "Unit 4 evidence, 3 learners".</span></label>
+    <label class="field"><span>Standard or learning aim</span>
+        <select name="Input.Skill"><option value="">Not stated</option>@foreach (var s in Model.Skills) { <option value="@s.Kind:@s.Code" selected="@(i.Skill == $"{s.Kind}:{s.Code}")">@s.Title (@s.Code)</option> }</select></label>
+    <fieldset><legend>How</legend>
+        @if (a.Remote) { <label class="check"><input type="radio" name="Input.Mode" value="remote" checked="@(i.Mode == "remote")" /> <span>Remote assessment of evidence</span></label> }
+        @if (a.InPerson) { <label class="check"><input type="radio" name="Input.Mode" value="in_person" checked="@(i.Mode == "in_person")" /> <span>In-person observation</span></label> }
+    </fieldset>
+    <label class="field"><span>Where (for an observation)</span><input name="Input.Location" value="@i.Location" maxlength="300" /></label>
+    <label class="field"><span>Wanted by</span><input name="Input.WantedBy" type="date" value="@i.WantedBy?.ToString("yyyy-MM-dd")" /></label>
+    <label class="field"><span>Number of learners</span><input name="Input.Learners" type="number" min="1" max="500" value="@i.Learners" /></label>
+    <label class="field"><span>Anything else the assessor should know</span><textarea name="Input.Details" rows="5">@i.Details</textarea></label>
+</section>
+<section class="panel">
+    <h2>Evidence to assess</h2>
+    <p class="muted small">The evidence stays in the learner's portfolio: give each piece a title and its link. The assessor can open it only once booked, can't download it, and every view is logged.</p>
+    @for (var n = 0; n < i.Evidence.Count; n++)
+    {
+        var e = i.Evidence[n];
+        <div class="line-row" style="grid-template-columns:2fr 1fr">
+            <label>Evidence @(n + 1)<input name="Input.Evidence[@n].Title" value="@e.Title" /></label>
+            <label>Learner<input name="Input.Evidence[@n].LearnerRef" value="@e.LearnerRef" /></label>
+        </div>
+        <label class="field" style="margin-top:-4px"><span class="sr-only">Link for evidence @(n + 1)</span><input name="Input.Evidence[@n].ViewUrl" value="@e.ViewUrl" type="url" placeholder="https://… link to the evidence" /></label>
+    }
+    <h3>Adding to the portfolio</h3>
+    <label class="check"><input type="checkbox" name="Input.AllowAdding" value="true" checked="@i.AllowAdding" /> <span>The assessor may add evidence to the learner's portfolio (it's marked as added by them and goes through your usual review)</span></label>
+    <fieldset><legend>Only these types (leave all unticked for any)</legend>
+        @foreach (var t in EvidenceTypes.All) { <label class="check"><input type="checkbox" name="Input.AddTypes" value="@t.Key" checked="@i.AddTypes.Contains(t.Key)" /> <span>@t.Label</span></label> }
+    </fieldset>
+    <h3>Your guidance (optional)</h3>
+    <label class="field"><span>Kind</span><select name="Input.DocKind">
+        <option value="guidance" selected="@(i.DocKind == "guidance")">Guidance</option><option value="strategy" selected="@(i.DocKind == "strategy")">Assessment strategy</option><option value="standardisation" selected="@(i.DocKind == "standardisation")">Standardisation record</option></select></label>
+    <label class="field"><span>File</span><input type="file" name="doc" accept="@Files.Accept" /><span class="hint">You can add more on the booking. The assessor confirms they've read it before they start.</span></label>
+</section>
+</div>
+<button class="btn primary" type="submit">Send request</button>
+</form>

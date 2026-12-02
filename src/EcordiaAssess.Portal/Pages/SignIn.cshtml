@@ -1,0 +1,30 @@
+@page
+@model SignInModel
+@{ ViewData["Title"] = "Sign in"; }
+<div class="narrow">
+    <h1>Sign in</h1>
+    @if (Model.Sent)
+    {
+        <div class="panel" role="status">
+            <p><strong>Check your email.</strong> If <strong>@Model.Email</strong> has an Ecordia Assess account, we've sent a sign-in link. It works once, for 15 minutes.</p>
+            <p><a href="/SignIn">Use a different email</a></p>
+        </div>
+    }
+    else
+    {
+        <form method="post" class="panel" novalidate>
+            <p class="muted">Freelance assessors, centre staff and Ecordia's team all sign in here. We'll email you a link: there's no password.</p>
+            @if (Model.Problem is not null) { <div class="flash error" role="alert">@Model.Problem</div> }
+            <label class="field">
+                <span>Email address</span>
+                <input asp-for="Email" type="email" autocomplete="email" />
+                <span asp-validation-for="Email" class="error"></span>
+            </label>
+            <button class="btn primary" type="submit">Email me a sign-in link</button>
+        </form>
+        <div class="panel">
+            <h2>New to Ecordia Assess?</h2>
+            <div class="actions"><a class="btn" href="/Join/Centre">Sign up your centre</a> <a class="btn" href="/Join/Assessor">Sign up as an assessor</a></div>
+        </div>
+    }
+</div>

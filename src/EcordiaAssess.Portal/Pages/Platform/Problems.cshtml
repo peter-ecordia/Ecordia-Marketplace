@@ -1,0 +1,21 @@
+@page
+@model ProblemsModel
+@{ ViewData["Title"] = "Problem reports"; }
+<h1>Problem reports</h1>
+<p class="muted">Centres report problems with assessors here. Suspend the badge or profile from <a href="/Platform/Assessors">Assessors</a> while you look into it.</p>
+@if (Model.List.Count == 0) { <div class="panel"><p>No reports.</p></div> }
+@foreach (var (r, assessor, centre) in Model.List)
+{
+    <section class="panel">
+        <div class="head"><h2>@assessor <span class="muted small">reported by @centre, @r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</span></h2><span class="chip @(r.Status == "open" ? "warn" : "muted")">@r.Status</span></div>
+        <p><strong>@(CentreService.ProblemReasons.FirstOrDefault(p => p.Key == r.Reason).Label ?? r.Reason)</strong></p>
+        <p style="white-space:pre-wrap">@r.Detail</p>
+        @if (r.Outcome is { } o) { <p><strong>Outcome:</strong> @o</p> }
+        <div class="actions"><a class="btn" href="/Platform/Assessors?id=@r.AssessorId#selected">Open the assessor</a></div>
+        <form method="post" asp-page-handler="Close" style="margin-top:10px">
+            <input type="hidden" name="id" value="@r.Id" />
+            <label class="field"><span>Outcome</span><input name="outcome" value="@r.Outcome" /></label>
+            <div class="actions"><button class="btn" name="status" value="actioned" type="submit">Mark actioned</button><button class="btn" name="status" value="closed" type="submit">Close, no action</button>@if (r.Status != "open") { <button class="btn" name="status" value="open" type="submit">Reopen</button> }</div>
+        </form>
+    </section>
+}

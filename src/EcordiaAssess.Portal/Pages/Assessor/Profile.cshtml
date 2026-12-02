@@ -1,0 +1,47 @@
+@page
+@model ProfileModel
+@{ ViewData["Title"] = "Profile and rates"; }
+<div class="head"><h1>Profile and rates</h1>
+    @if (Model.Assessor.Status is AssessorStatus.Listed or AssessorStatus.Paused)
+    {
+        <form method="post" asp-page-handler="Paused" class="inline">
+            <input type="hidden" name="paused" value="@(Model.Assessor.Status == AssessorStatus.Listed ? "true" : "false")" />
+            <button class="btn" type="submit">@(Model.Assessor.Status == AssessorStatus.Listed ? "Hide me from search for now" : "Show me in search again")</button>
+        </form>
+    }
+</div>
+<form method="post" novalidate>
+<div class="grid cols-2">
+    <section class="panel">
+        <h2>What centres see</h2>
+        <label class="field"><span>Name</span><input asp-for="Input.DisplayName" /></label>
+        <label class="field"><span>Headline</span><input asp-for="Input.Headline" maxlength="200" /><span class="hint">For example "Care and early years assessor, 12 years".</span></label>
+        <label class="field"><span>About you</span><textarea asp-for="Input.Bio" rows="6" maxlength="4000"></textarea></label>
+        <fieldset><legend>How you assess</legend>
+            <label class="check"><input type="checkbox" asp-for="Input.Remote" /> <span>Remote assessment of evidence</span></label>
+            <label class="check"><input type="checkbox" asp-for="Input.InPerson" /> <span>In-person observations</span></label>
+        </fieldset>
+        <label class="field"><span>Area (postcode district)</span><input asp-for="Input.Postcode" maxlength="10" /><span class="hint">For example LS6. Only the district is shown.</span></label>
+        <label class="field"><span>How far you'll travel (miles)</span><input asp-for="Input.TravelMiles" type="number" min="0" max="500" /></label>
+        <label class="field"><span>How many bookings you'll take on at once</span><input asp-for="Input.Capacity" type="number" min="1" max="100" /></label>
+        <label class="field"><span>Availability</span><input asp-for="Input.Availability" maxlength="500" /><span class="hint">For example "Weekdays; 2 weeks' notice for observations".</span></label>
+    </section>
+    <section class="panel">
+        <h2>Rates</h2>
+        <p class="muted small">Before VAT. Enter an hourly rate, a per-assessment rate, or both. Every quote can still be adjusted per booking.</p>
+        <label class="field"><span>Hourly rate (£)</span><input asp-for="Input.Hourly" inputmode="decimal" /></label>
+        <label class="field"><span>Per assessment (£)</span><input asp-for="Input.PerAssessment" inputmode="decimal" /></label>
+        <h3>Expense rates</h3>
+        <label class="field"><span>Mileage (£ per mile)</span><input asp-for="Input.Mileage" inputmode="decimal" /></label>
+        <label class="field"><span>Travel time (£ per hour)</span><input asp-for="Input.TravelHour" inputmode="decimal" /></label>
+        <label class="field"><span>Observation day (£)</span><input asp-for="Input.Day" inputmode="decimal" /></label>
+        <label class="field"><span>Observation half-day (£)</span><input asp-for="Input.HalfDay" inputmode="decimal" /></label>
+        <label class="field"><span>VAT number (only if you're VAT-registered)</span><input asp-for="Input.VatNumber" maxlength="20" /><span class="hint">VAT at 20% is then added to your quotes.</span></label>
+        <h2>Contact details</h2>
+        <p class="muted small">Hidden from centres until a booking with them is confirmed.</p>
+        <label class="field"><span>Phone</span><input asp-for="Input.Phone" type="tel" autocomplete="tel" /></label>
+        <label class="field"><span>Email for centres</span><input asp-for="Input.ContactEmail" type="email" /><span class="hint">Leave empty to use @Model.Account.Email.</span></label>
+    </section>
+</div>
+<button class="btn primary" type="submit">Save</button>
+</form>

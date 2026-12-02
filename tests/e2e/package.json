@@ -1,0 +1,14 @@
+{
+  "name": "ecordia-assess-e2e",
+  "private": true,
+  "description": "Browser tests for Ecordia Assess: the portal for each role (assessor, centre admin, centre booker, platform) and the partner API. They follow the written test scripts (Script 3 = test 3.x).",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.65.1"
+  }
+}

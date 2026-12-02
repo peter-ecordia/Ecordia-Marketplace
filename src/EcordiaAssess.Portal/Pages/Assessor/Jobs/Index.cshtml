@@ -1,0 +1,32 @@
+@page
+@model JobsModel
+@{ ViewData["Title"] = "Bookings"; }
+<div class="head"><h1>Bookings</h1>
+<form method="get" class="filters" role="search">
+    <label>Show <select name="show" asp-for="Show">
+        <option value="open">Everything open</option><option value="requests">Requests to answer</option><option value="active">Booked or in progress</option>
+        <option value="fix">Fixes or claims needed</option><option value="submitted">Waiting for review</option><option value="closed">Finished</option><option value="all">All</option>
+    </select></label>
+    <button class="btn" type="submit">Show</button>
+</form></div>
+@if (Model.List.Count == 0) { <div class="panel"><p>No bookings here. Centres find you through search once your listing is paid and your profile is set up.</p></div> }
+else
+{
+    <div class="table-wrap"><table class="data">
+        <thead><tr><th>Booking</th><th>Centre</th><th>Status</th><th>Next</th><th class="num">Value</th></tr></thead>
+        <tbody>
+        @foreach (var (b, centre, quote) in Model.List)
+        {
+            <tr><td><a href="/Assessor/Jobs/@b.Id">@b.Title</a><br /><span class="muted small">@b.Reference · @(b.Mode == "remote" ? "Remote" : "In person")</span></td>
+                <td>@centre</td><td><partial name="_Status" model="b.Status" /></td>
+                <td class="small">@(b.Status switch {
+                    BookingStatus.Requested => $"Reply by {b.RespondByUtc.ToLocalTime():d MMM, HH:mm}",
+                    BookingStatus.FixRequested => $"Fix by {b.FixDueUtc?.ToLocalTime():d MMM}",
+                    BookingStatus.CancelClaim => $"Claim by {b.FixDueUtc?.ToLocalTime():d MMM}",
+                    BookingStatus.Submitted => $"Review ends {b.ReviewEndsUtc?.ToLocalTime():d MMM}",
+                    _ => "" })</td>
+                <td class="num">@Money.Format(quote)</td></tr>
+        }
+        </tbody>
+    </table></div>
+}

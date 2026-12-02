@@ -1,0 +1,29 @@
+@page
+@model TeamModel
+@{ ViewData["Title"] = "Team"; }
+<h1>Team</h1>
+<p class="muted"><strong>Admins</strong> do everything, including approving and paying, cancelling, the team and connections. <strong>Bookers</strong> search, request quotes, add guidance, review work and rate.</p>
+<div class="table-wrap"><table class="data">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    @foreach (var (u, acc) in Model.People)
+    {
+        <tr><td>@acc.FullName</td><td>@acc.Email</td><td>@(u.Role == CentreRoles.Admin ? "Admin" : "Booker")</td>
+            <td>@if (Model.IsAdmin && acc.Id != Model.Session.AccountId) { <form method="post" asp-page-handler="Remove" class="inline"><input type="hidden" name="userId" value="@u.Id" /><button class="btn small danger" type="submit" data-confirm="Remove @acc.FullName from the team?">Remove</button></form> }</td></tr>
+    }
+    </tbody>
+</table></div>
+@if (Model.IsAdmin)
+{
+    <section class="panel">
+        <h2>Add someone</h2>
+        <form method="post" asp-page-handler="Add" novalidate>
+            <label class="field"><span>First name</span><input name="firstName" /></label>
+            <label class="field"><span>Last name</span><input name="lastName" /></label>
+            <label class="field"><span>Work email</span><input name="email" type="email" /></label>
+            <label class="field"><span>Role</span><select name="role"><option value="booker">Booker</option><option value="admin">Admin</option></select></label>
+            <button class="btn primary" type="submit">Add</button>
+        </form>
+    </section>
+}
+else { <partial name="_ButtonHelp" model="Model.Help" /> }

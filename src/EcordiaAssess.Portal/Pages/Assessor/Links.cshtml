@@ -1,0 +1,40 @@
+@page
+@model LinksModel
+@{ ViewData["Title"] = "Linked accounts"; }
+<h1>Linked accounts</h1>
+<p class="muted">If centres have made Ecordia accounts for you, link them here. Then one sign-in gives you a switcher between your freelance portal and each centre. The accounts stay separate underneath: if a centre closes its account, only that link goes.</p>
+<div class="grid cols-2">
+<section class="panel">
+    <h2>Link a centre account</h2>
+    <ol>
+        <li>Make a code here.</li>
+        <li>Sign in to your account at the centre (for example in Ecordia) to prove it's yours.</li>
+        <li>There, choose <strong>Link to my freelance account</strong> and type the code.</li>
+    </ol>
+    @if (Model.Code is { } code)
+    {
+        <p>Your code (works once, for 15 minutes):</p>
+        <p class="secret" id="link-code" style="font-size:1.6rem;letter-spacing:0.15em">@code</p>
+        <button class="btn small" type="button" data-copy="#link-code">Copy</button>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Code"><button class="btn primary" type="submit">Make a linking code</button></form>
+    }
+    <p class="muted small" style="margin-top:12px"><strong>[Waiting for Ecordia]</strong> The "Link to my freelance account" option in Ecordia needs an Ecordia update. Other e-portfolio systems add it through the Ecordia Assess API.</p>
+</section>
+<section class="panel">
+    <h2>Your linked accounts</h2>
+    @if (Model.List.Count == 0) { <p>None yet.</p> }
+    else
+    {
+        <table class="data"><thead><tr><th>Account</th><th>System</th><th>Linked</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+        @foreach (var (l, partner, url) in Model.List)
+        {
+            <tr><td>@if (url is not null) { <a href="@url" rel="noopener">@l.Label</a> } else { @l.Label }</td><td>@partner</td><td>@l.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</td>
+                <td><form method="post" asp-page-handler="Remove" class="inline"><input type="hidden" name="linkId" value="@l.Id" /><button class="btn small danger" type="submit" data-confirm="Unlink this account? The centre account itself isn't affected.">Unlink</button></form></td></tr>
+        }
+        </tbody></table>
+    }
+</section>
+</div>

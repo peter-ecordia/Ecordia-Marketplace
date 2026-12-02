@@ -1,0 +1,19 @@
+@page
+@model RegistersModel
+@{ ViewData["Title"] = "Registers"; }
+<h1>Learning aims and standards</h1>
+<p class="muted">Assessors choose from these, and centres search by them. Import the national registers as CSV: one row per item, <code>code,title,level</code>. Rows missing from a new import are marked retired, never deleted, because assessors may have chosen them.</p>
+<div class="cards">
+    <div class="card static"><div class="v">@Model.Standards</div><div class="l">Apprenticeship standards</div></div>
+    <div class="card static"><div class="v">@Model.Aims</div><div class="l">Learning aims</div></div>
+    <div class="card static"><div class="v">@Model.Retired</div><div class="l">Retired</div></div>
+</div>
+<section class="panel">
+    <h2>Import</h2>
+    <form method="post" enctype="multipart/form-data">
+        <label class="field"><span>Register</span><select name="kind"><option value="standard">Apprenticeship standards (Skills England)</option><option value="aim">Learning aims (LARS)</option></select></label>
+        <label class="field"><span>CSV file</span><input type="file" name="file" accept=".csv,text/csv" /></label>
+        <label class="field"><span>Or paste rows</span><textarea name="text" rows="6" style="max-width:none" placeholder="ST0005,Adult care worker,2"></textarea></label>
+        <button class="btn primary" type="submit">Import</button>
+    </form>
+</section>

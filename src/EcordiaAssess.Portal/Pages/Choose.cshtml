@@ -1,0 +1,33 @@
+@page
+@model ChooseModel
+@{ ViewData["Title"] = "Where do you want to work?"; }
+<div class="narrow">
+    <h1>Where do you want to work?</h1>
+    @if (Model.Ended) { <div class="flash error" role="alert">Your access to that place has ended. Choose another.</div> }
+    @if (Model.List.Count == 0)
+    {
+        <div class="panel">
+            <p>Your sign-in isn't part of a centre or a freelance account yet.</p>
+            <div class="actions"><a class="btn primary" href="/Join/Assessor">Sign up as an assessor</a> <a class="btn" href="/Join/Centre">Sign up your centre</a></div>
+        </div>
+    }
+    else
+    {
+        <form method="post">
+            <ul class="choices">
+                @foreach (var p in Model.List)
+                {
+                    <li><button class="choice" type="submit" name="key" value="@p.Key"><strong>@p.Label</strong><span class="muted">@(p.Mode switch { PortalSession.Assessor => "Your freelance account", PortalSession.Platform => "Ecordia's team", _ => p.Role == CentreRoles.Admin ? "Centre admin" : "Centre booker" })</span></button></li>
+                }
+            </ul>
+        </form>
+        @if (Model.Linked.Count > 0)
+        {
+            <h2 style="margin-top:20px">Your linked centre accounts</h2>
+            <p class="muted small">These open in the centre's e-portfolio.</p>
+            <ul class="choices">
+                @foreach (var l in Model.Linked) { <li><a class="choice" href="@l.Url" rel="noopener"><strong>@l.Label</strong><span class="muted">Linked account</span></a></li> }
+            </ul>
+        }
+    }
+</div>

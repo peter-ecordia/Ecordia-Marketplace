@@ -1,0 +1,27 @@
+@page
+@model CentreReportsModel
+@{ ViewData["Title"] = "Reports"; var max = Math.Max(1, Model.ByAssessor.Count == 0 ? 1 : Model.ByAssessor.Max(x => x.Spent)); }
+<div class="head"><h1>Reports</h1><a class="btn" href="?handler=Csv">Download bookings for audit (CSV)</a></div>
+<div class="cards">
+    <a class="card" href="/Centre/Bookings?show=closed"><div class="v">@Money.Format(Model.Spent)</div><div class="l">Spent (12 months, including fees and VAT)</div></a>
+    <div class="card static"><div class="v">@Money.Format(Model.Fees)</div><div class="l">Of which Ecordia booking fees</div></div>
+    <a class="card" href="/Centre/Bookings?show=closed"><div class="v">@Model.Completed</div><div class="l">Bookings completed</div></a>
+    <div class="card static"><div class="v">@(Model.AvgTurnaroundDays?.ToString("0.0") ?? "–")</div><div class="l">Average days, request to submitted</div></div>
+    <div class="card static"><div class="v">@(Model.AvgQuoteHours?.ToString("0") ?? "–")</div><div class="l">Average hours to get a quote</div></div>
+    <div class="card static"><div class="v">@Model.Fixes</div><div class="l">Fixes asked for</div></div>
+</div>
+<section class="panel">
+    <h2>Assessor performance</h2>
+    @if (Model.ByAssessor.Count == 0) { <p>No completed bookings yet.</p> }
+    else
+    {
+        @foreach (var x in Model.ByAssessor)
+        {
+            <div class="bar-row"><a href="/Centre/Assessor/@x.Id">@x.Name</a><span class="track" aria-hidden="true"><span class="fill" style="display:block;width:@(x.Spent * 100 / max)%"></span></span><span class="num">@Money.Format(x.Spent)</span></div>
+        }
+        <div class="table-wrap" style="margin-top:12px"><table class="data">
+            <thead><tr><th>Assessor</th><th class="num">Jobs</th><th class="num">Spent</th><th class="num">Average days</th><th class="num">Fixes</th><th class="num">Your rating</th></tr></thead>
+            <tbody>@foreach (var x in Model.ByAssessor) { <tr><td><a href="/Centre/Assessor/@x.Id">@x.Name</a></td><td class="num">@x.Jobs</td><td class="num">@Money.Format(x.Spent)</td><td class="num">@(x.Days?.ToString("0.0") ?? "–")</td><td class="num">@x.Fixes</td><td class="num">@(x.Rating?.ToString("0.0") ?? "–")</td></tr> }</tbody>
+        </table></div>
+    }
+</section>

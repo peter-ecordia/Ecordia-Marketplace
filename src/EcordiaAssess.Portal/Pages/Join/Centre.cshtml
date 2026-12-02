@@ -1,0 +1,28 @@
+@page
+@model JoinCentreModel
+@{ ViewData["Title"] = "Sign up your centre"; }
+<div class="narrow">
+    <h1>Sign up your centre</h1>
+    @if (Model.Sent)
+    {
+        <div class="panel" role="status"><p><strong>Check your email.</strong> We've sent a link to <strong>@Model.Input.Email</strong>. Sign in to search for assessors. There's nothing to pay until you approve a quote.</p></div>
+    }
+    else
+    {
+        <form method="post" class="panel" novalidate>
+            <p class="muted">There's no subscription for centres: a booking fee is added on top of each quote you approve. If your centre uses Ecordia, you can also book from inside Ecordia once it's connected.</p>
+            @if (Model.Problem is not null) { <div class="flash error" role="alert">@Model.Problem</div> }
+            <label class="field"><span>Your first name</span><input asp-for="Input.FirstName" autocomplete="given-name" /></label>
+            <label class="field"><span>Your last name</span><input asp-for="Input.LastName" autocomplete="family-name" /></label>
+            <label class="field"><span>Your work email</span><input asp-for="Input.Email" type="email" autocomplete="email" /></label>
+            <label class="field"><span>Centre name</span><input asp-for="Input.CentreName" autocomplete="organization" /></label>
+            <label class="field"><span>What kind of centre</span>
+                <select asp-for="Input.Kind">@foreach (var k in CentreKinds.All) { <option value="@k.Key">@k.Label</option> }</select>
+                <span class="hint">Shown on an assessor's profile if your centre is the first to verify them.</span></label>
+            <label class="field"><span>UKPRN (optional)</span><input asp-for="Input.Ukprn" inputmode="numeric" /></label>
+            <label class="field"><span>Postcode (optional)</span><input asp-for="Input.Postcode" autocomplete="postal-code" /></label>
+            <label class="check"><input type="checkbox" asp-for="Input.AcceptTerms" /> <span>I accept the <a href="/Terms" target="_blank">marketplace terms</a> for my centre, including that my centre stays responsible for its own checks on assessors, is the data controller for its learners' evidence, and will update its learner privacy notice to cover external assessors.</span></label>
+            <button class="btn primary" type="submit">Sign up</button>
+        </form>
+    }
+</div>

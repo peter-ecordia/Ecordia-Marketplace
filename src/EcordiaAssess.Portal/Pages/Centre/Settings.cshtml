@@ -1,0 +1,45 @@
+@page
+@model CentreSettingsModel
+@{ ViewData["Title"] = "Centre settings"; var c = Model.Centre; }
+<h1>Centre settings</h1>
+<div class="grid cols-2">
+<section class="panel">
+    <h2>Your centre</h2>
+    <dl class="summary">
+        <dt>Name</dt><dd>@c.Name</dd><dt>Kind</dt><dd>@CentreKinds.Label(c.Kind)</dd>
+        <dt>UKPRN</dt><dd>@(c.Ukprn ?? "–")</dd><dt>Postcode</dt><dd>@(c.Postcode ?? "–")</dd>
+        <dt>Marketplace terms</dt><dd>@(c.MarketplaceTermsAcceptedUtc is { } t ? $"Accepted {t.ToLocalTime():d MMM yyyy}" : "Not accepted")</dd>
+        <dt>Saved card</dt><dd>@(c.PaymentMethodId is null ? "None yet: saved at your first payment" : "Saved, used for holds")</dd>
+    </dl>
+    @if (c.MarketplaceTermsAcceptedUtc is null && Model.IsAdmin)
+    {
+        <form method="post" asp-page-handler="Terms"><label class="check"><input type="checkbox" name="accept" value="true" /> <span>I accept the <a href="/Terms" target="_blank">marketplace terms</a> for my centre</span></label><button class="btn primary" type="submit">Accept</button></form>
+    }
+    <p class="muted small">Remember to update your learner privacy notice to cover external assessors.</p>
+</section>
+<section class="panel">
+    <h2>Connections to your e-portfolio</h2>
+    <p class="muted small">Connect Ecordia (or another e-portfolio) so your staff can choose evidence and book assessors from inside it, and results go straight back into learners' portfolios.</p>
+    @if (Model.Connections.Count > 0)
+    {
+        <table class="data"><thead><tr><th>System</th><th>Connected</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+        @foreach (var (con, partner) in Model.Connections)
+        {
+            <tr><td>@partner</td><td>@con.ConnectedUtc?.ToLocalTime().ToString("d MMM yyyy")</td>
+                <td>@if (Model.IsAdmin) { <form method="post" asp-page-handler="Revoke" class="inline"><input type="hidden" name="connectionId" value="@con.Id" /><button class="btn small danger" type="submit" data-confirm="Disconnect @partner? It won't be able to book for you any more.">Disconnect</button></form> }</td></tr>
+        }
+        </tbody></table>
+    }
+    @if (Model.IsAdmin)
+    {
+        @if (Model.Code is { } code)
+        {
+            <p>Give this code to your e-portfolio (in Ecordia: <strong>Organisation › Ecordia Assess › Connect</strong>). It works once, for 24 hours.</p>
+            <p class="secret" id="conn-code">@code</p><button class="btn small" type="button" data-copy="#conn-code">Copy</button>
+            <p class="muted small"><strong>[Waiting for Ecordia]</strong> The Connect screen in Ecordia needs an Ecordia update.</p>
+        }
+        else { <form method="post" asp-page-handler="Code"><button class="btn primary" type="submit">Make a connection code</button></form> }
+    }
+    else { <p class="muted small">Only your centre's admins can connect or disconnect systems.</p> }
+</section>
+</div>

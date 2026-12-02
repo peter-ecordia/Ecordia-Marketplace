@@ -1,0 +1,19 @@
+@model Booking
+@{
+    var steps = new[] { ("Requested", 0), ("Quoted", 1), ("Booked", 2), ("In progress", 3), ("Submitted", 4), ("Paid", 5) };
+    var at = Model.Status switch
+    {
+        BookingStatus.Requested => 0, BookingStatus.Quoted => 1, BookingStatus.Approved => 2,
+        BookingStatus.InProgress or BookingStatus.ChangeRequested or BookingStatus.FixRequested or BookingStatus.CancelClaim => 3,
+        BookingStatus.Submitted => 4, BookingStatus.Completed => 5, _ => -1,
+    };
+}
+@if (at >= 0)
+{
+    <ol class="steps" aria-label="Progress">
+        @foreach (var (label, i) in steps)
+        {
+            <li class="@(i < at ? "done" : i == at ? "now" : "")" aria-current="@(i == at ? "step" : "false")">@label</li>
+        }
+    </ol>
+}

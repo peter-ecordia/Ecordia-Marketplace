@@ -1,0 +1,31 @@
+@page
+@model CentreHomeModel
+@{ ViewData["Title"] = "Dashboard"; }
+<div class="head"><h1>@Model.Centre.Name</h1><a class="btn primary" href="/Centre/Search">Find an assessor</a></div>
+<div class="cards">
+    <a class="card" href="/Centre/Bookings?show=action"><div class="v">@Model.Action</div><div class="l">Need you (quotes, changes, work to review)</div></a>
+    <a class="card" href="/Centre/Bookings?show=waiting"><div class="v">@Model.Waiting</div><div class="l">Waiting for a quote</div></a>
+    <a class="card" href="/Centre/Bookings?show=active"><div class="v">@Model.Active</div><div class="l">Booked or in progress</div></a>
+    <a class="card" href="/Centre/Bookings?show=closed"><div class="v">@Model.Completed</div><div class="l">Completed</div></a>
+    <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on your card now</div></a>
+    <a class="card" href="/Centre/Reports"><div class="v">@Money.Format(Model.Spent)</div><div class="l">Spent in the last 12 months</div></a>
+</div>
+@if (Model.NeedYou.Count > 0)
+{
+    <section class="panel">
+        <h2>Waiting for you</h2>
+        <ul class="choices">
+            @foreach (var b in Model.NeedYou) { <li><a class="choice" href="/Centre/Bookings/@b.Id"><span>@b.Title <span class="muted small">@b.Reference</span></span><partial name="_Status" model="b.Status" /></a></li> }
+        </ul>
+    </section>
+}
+<section class="panel">
+    <h2>How it works</h2>
+    <ol>
+        <li>Search by standard or learning aim and compare profiles, rates and ratings.</li>
+        <li>Choose the learner evidence and send a request. The assessor replies with a quote within @Model.RespondHours hours, or the request lapses.</li>
+        <li>Approve the quote and pay by card. This places a <strong>hold</strong>, not a charge.</li>
+        <li>When the work is submitted you have @Model.ReviewDays working days to query it on quality grounds. Then the actual amount is charged, never more than the hold.</li>
+    </ol>
+    @if (Model.Connected) { <p class="muted small">Your e-portfolio is connected, so you can also book from inside it.</p> }
+</section>

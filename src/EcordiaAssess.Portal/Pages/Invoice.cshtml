@@ -1,0 +1,21 @@
+@page "/Invoice/{id:guid}"
+@model InvoiceModel
+@{ var i = Model.Invoice; ViewData["Title"] = $"Invoice {i.Number}"; var lines = System.Text.Json.JsonSerializer.Deserialize<List<InvoiceLine>>(i.LinesJson) ?? []; }
+<div class="actions no-print" style="margin-bottom:12px"><a class="btn" href="@Model.Back">← Back to the booking</a> <button class="btn" type="button" data-print>Print or save as PDF</button></div>
+<article class="invoice">
+    <div class="head"><h1>Invoice @i.Number</h1><span class="muted">@i.IssuedUtc.ToLocalTime().ToString("d MMMM yyyy")</span></div>
+    <div class="grid cols-2">
+        <div><strong>From</strong><br />@i.FromName@if (i.FromVatNumber is { } vn) { <br /><span>VAT number @vn</span> }@if (i.Kind == "work") { <br /><span class="muted small">Self-employed assessor, invoicing through Ecordia Assess</span> }</div>
+        <div><strong>To</strong><br />@i.ToName<br /><span class="muted small">Booking @Model.Reference</span></div>
+    </div>
+    <table class="quote" style="margin-top:16px">
+        <thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+        <tbody>@foreach (var l in lines) { <tr><td>@l.Label</td><td class="num">@l.Quantity.ToString("0.##")</td><td class="num">@Money.Format(l.UnitPence)</td><td class="num">@Money.Format(l.AmountPence)</td></tr> }</tbody>
+        <tfoot>
+            <tr><td colspan="3">Before VAT</td><td class="num">@Money.Format(i.BeforeVatPence)</td></tr>
+            <tr><td colspan="3">@(i.VatPence > 0 ? "VAT at 20%" : "VAT (not VAT-registered)")</td><td class="num">@Money.Format(i.VatPence)</td></tr>
+            <tr class="total"><td colspan="3">Total, paid by card</td><td class="num">@Money.Format(i.TotalPence)</td></tr>
+        </tfoot>
+    </table>
+    <p class="small muted" style="margin-top:16px">Paid in full by card through Ecordia Assess on @i.IssuedUtc.ToLocalTime().ToString("d MMMM yyyy"). @(i.Kind == "work" ? "Ecordia provides the platform only and is not a party to the contract between the centre and the assessor." : "")</p>
+</article>

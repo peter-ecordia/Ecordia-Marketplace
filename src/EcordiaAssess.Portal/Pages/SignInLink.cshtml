@@ -1,0 +1,12 @@
+@page
+@model SignInLinkModel
+@{ ViewData["Title"] = "Signing in"; }
+<div class="narrow">
+    <h1>Sign in to Ecordia Assess</h1>
+    <form method="post" class="panel">
+        <input type="hidden" name="token" value="@Model.Token" />
+        <input type="hidden" name="to" value="@Model.To" />
+        <p>Press the button to finish signing in. (This step stops email scanners using your link.)</p>
+        <button class="btn primary" type="submit">Sign in</button>
+    </form>
+</div>

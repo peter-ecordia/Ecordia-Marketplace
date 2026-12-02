@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+.vs/
+node_modules/
+dev-emails/
+logs/
+*.log
+appsettings.Local.json
+.env.local
+tests/e2e/report/
+tests/e2e/results/

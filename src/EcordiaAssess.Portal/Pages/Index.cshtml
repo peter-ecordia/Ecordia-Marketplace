@@ -1,0 +1,33 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Freelance assessors for training centres"; }
+<section class="hero">
+    <h1>Freelance assessors, booked and paid in one place</h1>
+    <p>Ecordia Assess lets training centres find, book and pay freelance assessors to assess learner evidence, remotely or at an in-person observation. The evidence stays in the learner's portfolio; the assessor's decision and feedback go straight back into it.</p>
+    <div class="actions">
+        <a class="btn primary" href="/Join/Centre">Sign up your centre</a>
+        <a class="btn primary" href="/Join/Assessor">Sign up as an assessor</a>
+        <a class="btn" href="/SignIn">Sign in</a>
+    </div>
+</section>
+<div class="grid cols-2">
+    <section class="panel">
+        <h2>For centres</h2>
+        <ul>
+            <li>Search by apprenticeship standard or learning aim and compare rates, ratings and verification.</li>
+            <li>Choose the evidence, get a quote with every expense on its own line, and approve it.</li>
+            <li>Paying places a <strong>hold</strong> on your card, not a charge. You're charged only for the work done, after your review window.</li>
+            <li>Query work on quality grounds; the assessor gets one chance to put it right.</li>
+        </ul>
+    </section>
+    <section class="panel">
+        <h2>For freelance assessors</h2>
+        <ul>
+            <li>List yourself with a monthly or yearly subscription and appear to centres straight away.</li>
+            <li>Set hourly and per-assessment rates, mileage, travel time and observation day rates.</li>
+            <li>Payment is guaranteed: the money is held before you start and paid out through Stripe.</li>
+            <li>Link the Ecordia accounts centres made for you, and switch between them with one sign-in.</li>
+        </ul>
+    </section>
+</div>
+<p class="small muted"><a href="/Terms">Marketplace terms and data processing</a></p>

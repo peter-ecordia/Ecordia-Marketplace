@@ -1,0 +1,10 @@
+@model List<BookingEvent>
+<section class="panel">
+    <h2>What's happened</h2>
+    <ol class="timeline">
+        @foreach (var e in Model)
+        {
+            <li><span class="muted small">@e.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm")</span><br />@e.Text</li>
+        }
+    </ol>
+</section>

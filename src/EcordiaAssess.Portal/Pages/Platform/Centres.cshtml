@@ -1,0 +1,27 @@
+@page
+@model PlatformCentresModel
+@{ ViewData["Title"] = "Centres and bookings"; }
+<h1>Centres and bookings</h1>
+<div class="table-wrap"><table class="data">
+    <thead><tr><th>Centre</th><th>Kind</th><th class="num">Open bookings</th><th class="num">Completed</th><th class="num">Spent (12 months)</th><th>Connected</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    @foreach (var c in Model.Centres)
+    {
+        <tr><td>@c.Centre.Name @if (c.Centre.SuspendedUtc is not null) { <span class="chip warn">Suspended</span> }<br /><span class="muted small">@c.Admins</span></td><td>@CentreKinds.Label(c.Centre.Kind)</td>
+            <td class="num">@c.Open</td><td class="num">@c.Done</td><td class="num">@Money.Format(c.Spent)</td><td>@(c.Connected ? "Yes" : "–")</td>
+            <td><form method="post" asp-page-handler="Suspend" class="inline"><input type="hidden" name="id" value="@c.Centre.Id" /><input type="hidden" name="on" value="@(c.Centre.SuspendedUtc is null ? "true" : "false")" />
+                <button class="btn small @(c.Centre.SuspendedUtc is null ? "danger" : "")" type="submit" data-confirm="@(c.Centre.SuspendedUtc is null ? "Suspend this centre? It can't make new bookings; bookings already made carry on." : "Restore this centre?")">@(c.Centre.SuspendedUtc is null ? "Suspend" : "Restore")</button></form></td></tr>
+    }
+    </tbody>
+</table></div>
+<h2>Latest bookings</h2>
+<div class="table-wrap"><table class="data">
+    <thead><tr><th>Booking</th><th>Centre</th><th>Assessor</th><th>Status</th><th class="num">Held</th><th class="num">Charged</th><th class="num">Fee</th></tr></thead>
+    <tbody>
+    @foreach (var (b, centre, assessor) in Model.Bookings)
+    {
+        <tr><td>@b.Title<br /><span class="muted small">@b.Reference · @b.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")@(b.PartnerId is not null ? " · via partner" : "")</span></td><td>@centre</td><td>@assessor</td>
+            <td><partial name="_Status" model="b.Status" /></td><td class="num">@Money.Format(b.HoldPence)</td><td class="num">@Money.Format(b.CapturedPence)</td><td class="num">@Money.Format(b.FeeTakenPence)</td></tr>
+    }
+    </tbody>
+</table></div>

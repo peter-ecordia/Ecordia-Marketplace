@@ -1,0 +1,113 @@
+@inject Microsoft.Extensions.Options.IOptions<SiteOptions> SiteOptions
+@{
+    var s = ViewData["Session"] as PortalSession ?? Context.Portal();
+    var centre = ViewData["Centre"] as Centre;
+    var links = ViewData["Links"] as List<LinkedPlace>;
+    var path = Context.Request.Path.Value ?? "/";
+    string Current(string prefix, bool exact = false) =>
+        (exact ? string.Equals(path.TrimEnd('/'), prefix, StringComparison.OrdinalIgnoreCase) || string.Equals(path, prefix + "/Index", StringComparison.OrdinalIgnoreCase)
+               : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ? "page" : "false";
+    var places = s is not null && s.Mode != PortalSession.None ? ViewData["Places"] as List<Place> : null;
+}
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is string t ? $"{t} · " : "")Ecordia Assess</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/portal.css" asp-append-version="true" />
+    <script src="/js-on.js" asp-append-version="true"></script>
+    <script src="/portal.js" asp-append-version="true" defer></script>
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+        <div class="brand"><a class="brand-name" href="@(s is null ? "/" : Places.Home(s.Mode))"><span class="brand-mark" aria-hidden="true">A</span>Ecordia Assess</a>
+            @if (s?.Mode == PortalSession.Assessor) { <span class="muted">Freelance portal</span> }
+            else if (s?.Mode == PortalSession.Platform) { <span class="muted">Platform</span> }
+            else if (centre is not null) { <span class="muted">@centre.Name</span> }
+        </div>
+        @if (s is not null)
+        {
+            <button type="button" class="btn menu-btn" aria-expanded="false" aria-controls="portal-menu" hidden><span class="menu-icon" aria-hidden="true"></span>Menu</button>
+            <div class="menu" id="portal-menu">
+            <nav class="nav" aria-label="Main">
+                @if (s.Mode == PortalSession.Assessor)
+                {
+                    <a href="/Assessor" aria-current="@Current("/Assessor", true)">Dashboard</a>
+                    <a href="/Assessor/Jobs" aria-current="@Current("/Assessor/Jobs")">Bookings</a>
+                    <a href="/Assessor/Profile" aria-current="@Current("/Assessor/Profile")">Profile and rates</a>
+                    <a href="/Assessor/Skills" aria-current="@Current("/Assessor/Skills")">What you assess</a>
+                    <a href="/Assessor/Credentials" aria-current="@Current("/Assessor/Credentials")">Credentials</a>
+                    <a href="/Assessor/Listing" aria-current="@Current("/Assessor/Listing")">Your listing</a>
+                    <a href="/Assessor/Payouts" aria-current="@Current("/Assessor/Payouts")">Payouts</a>
+                    <a href="/Assessor/Reports" aria-current="@Current("/Assessor/Reports")">Earnings</a>
+                    <a href="/Assessor/Links" aria-current="@Current("/Assessor/Links")">Linked accounts</a>
+                }
+                else if (s.Mode == PortalSession.Centre)
+                {
+                    <a href="/Centre" aria-current="@Current("/Centre", true)">Dashboard</a>
+                    <a href="/Centre/Search" aria-current="@(Current("/Centre/Search") == "page" || Current("/Centre/Assessor") == "page" || Current("/Centre/Request") == "page" ? "page" : "false")">Find an assessor</a>
+                    <a href="/Centre/Bookings" aria-current="@Current("/Centre/Bookings")">Bookings</a>
+                    <a href="/Centre/Reports" aria-current="@Current("/Centre/Reports")">Reports</a>
+                    <a href="/Centre/Team" aria-current="@Current("/Centre/Team")">Team</a>
+                    <a href="/Centre/Settings" aria-current="@Current("/Centre/Settings")">Centre settings</a>
+                }
+                else if (s.Mode == PortalSession.Platform)
+                {
+                    <a href="/Platform" aria-current="@Current("/Platform", true)">Overview</a>
+                    <a href="/Platform/Prices" aria-current="@Current("/Platform/Prices")">Prices and fees</a>
+                    <a href="/Platform/Discounts" aria-current="@Current("/Platform/Discounts")">Discount codes</a>
+                    <a href="/Platform/Assessors" aria-current="@Current("/Platform/Assessors")">Assessors</a>
+                    <a href="/Platform/Centres" aria-current="@Current("/Platform/Centres")">Centres and bookings</a>
+                    <a href="/Platform/Problems" aria-current="@Current("/Platform/Problems")">Problem reports</a>
+                    <a href="/Platform/Partners" aria-current="@Current("/Platform/Partners")">Partners and API keys</a>
+                    <a href="/Platform/Registers" aria-current="@Current("/Platform/Registers")">Registers</a>
+                    <a href="/Platform/Audit" aria-current="@Current("/Platform/Audit")">Audit</a>
+                }
+            </nav>
+            <div class="who">
+                <a href="/Choose" title="Switch between your freelance portal, your centres and linked accounts">Switch</a>
+                @if (links is { Count: > 0 })
+                {
+                    @foreach (var l in links.Where(l => l.Url is not null))
+                    {
+                        <a href="@l.Url" rel="noopener">@l.Label</a>
+                    }
+                }
+                <span class="muted">@s.Name</span>
+                <form method="post" action="/SignOut" class="inline">
+                    @Html.AntiForgeryToken()
+                    <button class="btn link" type="submit">Sign out</button>
+                </form>
+            </div>
+            </div>
+        }
+        else
+        {
+            <nav class="nav" aria-label="Main"></nav>
+            <div class="who"><a href="/SignIn">Sign in</a></div>
+        }
+    </header>
+    @if (s?.Mode == PortalSession.Assessor && ViewData["Assessor"] is Assessor me && me.Status == AssessorStatus.Suspended)
+    {
+        <div class="support-banner" role="status"><strong>Your profile is suspended by Ecordia</strong> while a reported problem is looked at, so centres can't find you. Bookings you already have carry on.</div>
+    }
+    @if (centre?.SuspendedUtc is not null)
+    {
+        <div class="support-banner" role="status"><strong>@centre.Name's use of the marketplace is suspended.</strong> Bookings already made carry on. Speak to Ecordia.</div>
+    }
+    <main id="main" class="page">
+        @if (TempData["Flash"] is string flash)
+        {
+            <div class="flash ok" role="status">@flash @if (TempData["FlashLink"] is string fl) { <a href="@fl">@(TempData["FlashLinkText"] as string ?? "Open it")</a> }</div>
+        }
+        @if (TempData["FlashError"] is string flashError)
+        {
+            <div class="flash error" role="alert">@flashError</div>
+        }
+        @RenderBody()
+    </main>
+</body>
+</html>

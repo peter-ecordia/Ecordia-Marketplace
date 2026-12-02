@@ -1,0 +1,16 @@
+@page
+@model PlatformHomeModel
+@{ ViewData["Title"] = "Platform"; }
+<h1>Ecordia Assess platform</h1>
+<div class="cards">
+    <a class="card" href="/Platform/Assessors?show=listed"><div class="v">@Model.Listed</div><div class="l">Assessors listed</div></a>
+    <a class="card" href="/Platform/Assessors?show=unpaid"><div class="v">@Model.Unpaid</div><div class="l">Signed up, not paid</div></a>
+    <a class="card" href="/Platform/Assessors?show=verified"><div class="v">@Model.Verified</div><div class="l">Verified</div></a>
+    <a class="card" href="/Platform/Centres"><div class="v">@Model.Centres</div><div class="l">Centres</div></a>
+    <a class="card" href="/Platform/Centres"><div class="v">@Model.OpenBookings</div><div class="l">Open bookings</div></a>
+    <a class="card" href="/Platform/Centres"><div class="v">@Money.Format(Model.Held)</div><div class="l">Held on cards now</div></a>
+    <a class="card" href="/Platform/Centres"><div class="v">@Money.Format(Model.Fees)</div><div class="l">Booking fees, 12 months (incl VAT)</div></a>
+    <a class="card" href="/Platform/Problems"><div class="v">@Model.Problems</div><div class="l">Open problem reports</div></a>
+    <a class="card" href="/Platform/Partners"><div class="v">@Model.FailedWebhooks</div><div class="l">Webhooks not delivered</div></a>
+</div>
+@if (Model.PricesMissing) { <div class="note">Listing prices aren't set yet, so assessors can't pay. <a href="/Platform/Prices">Set the prices</a>.</div> }

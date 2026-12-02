@@ -1,0 +1,40 @@
+@page
+@model DiscountsModel
+@{ ViewData["Title"] = "Discount codes"; }
+<h1>Discount codes</h1>
+<p class="muted">For assessor listings. Several can run at once. Codes are never deleted, so who used each one is kept: stop and start them instead.</p>
+<div class="table-wrap"><table class="data">
+    <thead><tr><th>Code</th><th>Discount</th><th>For</th><th>Ends</th><th class="num">Used</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    @foreach (var (d, used) in Model.Codes)
+    {
+        <tr><td><strong>@d.Code</strong>@if (d.Description is { } desc) { <br /><span class="muted small">@desc</span> }</td>
+            <td>@d.Terms.Describe()</td><td>@(d.Items.Count == 0 ? "Everything" : string.Join(", ", d.Items.Select(i => Model.PriceNames.GetValueOrDefault(i, i))))</td>
+            <td>@(d.EndsOn?.ToString("d MMM yyyy") ?? "–")</td><td class="num">@used@(d.MaxUses is { } m ? $" of {m}" : "")</td>
+            <td><span class="chip @(d.Active ? "good" : "muted")">@(d.Active ? "Running" : "Stopped")</span></td>
+            <td><form method="post" asp-page-handler="Active" class="inline"><input type="hidden" name="id" value="@d.Id" /><input type="hidden" name="active" value="@(d.Active ? "false" : "true")" /><button class="btn small" type="submit">@(d.Active ? "Stop" : "Start again")</button></form></td></tr>
+    }
+    @if (Model.Codes.Count == 0) { <tr><td colspan="7">No codes yet.</td></tr> }
+    </tbody>
+</table></div>
+<section class="panel">
+    <h2>Make a code</h2>
+    <form method="post" asp-page-handler="Create" novalidate>
+        <label class="field"><span>Code</span><input name="code" maxlength="30" style="text-transform:uppercase" /><span class="hint">Leave empty to generate one.</span></label>
+        <label class="field"><span>Description (only Ecordia sees it)</span><input name="description" maxlength="300" /></label>
+        <label class="field"><span>Percentage off</span><input name="percent" inputmode="decimal" /></label>
+        <label class="field"><span>Or amount off before VAT (£)</span><input name="amount" inputmode="decimal" /></label>
+        <fieldset><legend>For</legend>
+            @foreach (var p in Model.PriceNames) { <label class="check"><input type="checkbox" name="appliesTo" value="@p.Key" /> <span>@p.Value</span></label> }
+            <span class="hint">Tick none for everything.</span>
+        </fieldset>
+        <fieldset><legend>How long</legend>
+            <label class="check"><input type="radio" name="duration" value="once" checked /> <span>First payment only</span></label>
+            <label class="check"><input type="radio" name="duration" value="forever" /> <span>Every payment</span></label>
+            <label class="check"><input type="radio" name="duration" value="repeating" /> <span>The first few years:</span> <input name="years" type="number" min="1" max="5" style="width:80px" aria-label="Number of years" /></label>
+        </fieldset>
+        <label class="field"><span>Last day it can be used</span><input name="endsOn" type="date" /></label>
+        <label class="field"><span>Most uses</span><input name="maxUses" type="number" min="1" /></label>
+        <button class="btn primary" type="submit">Make code</button>
+    </form>
+</section>

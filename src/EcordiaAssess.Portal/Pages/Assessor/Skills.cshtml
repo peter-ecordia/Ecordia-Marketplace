@@ -1,0 +1,29 @@
+@page
+@model SkillsModel
+@{ ViewData["Title"] = "What you assess"; }
+<h1>What you assess</h1>
+<p class="muted">Centres search by apprenticeship standard or learning aim. Tick everything you can assess.</p>
+<form method="get" class="filters" role="search">
+    <label>Show <select name="kind" asp-for="Kind"><option value="standard">Apprenticeship standards</option><option value="aim">Learning aims</option></select></label>
+    <label>Search <input type="search" name="q" value="@Model.Q" placeholder="Title or code" /></label>
+    <button class="btn" type="submit">Search</button>
+</form>
+<form method="post">
+    <input type="hidden" name="kind" value="@Model.Kind" />
+    @foreach (var c in Model.Chosen.Where(c => Model.List.All(r => r.Code != c))) { <input type="hidden" name="codes" value="@c" /> }
+    <div class="table-wrap">
+        <table class="data">
+            <thead><tr><th><span class="sr-only">Chosen</span></th><th>@(Model.Kind == "aim" ? "Learning aim" : "Standard")</th><th>Code</th><th>Level</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.List)
+                {
+                    <tr><td><input type="checkbox" name="codes" value="@r.Code" id="c-@r.Code" checked="@Model.Chosen.Contains(r.Code)" /></td>
+                        <td><label for="c-@r.Code">@r.Title</label></td><td>@r.Code</td><td>@r.Level</td></tr>
+                }
+                @if (Model.List.Count == 0) { <tr><td colspan="4">Nothing matches. Try another search.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <p class="small muted">Showing up to 200. You've chosen @Model.Chosen.Count @(Model.Kind == "aim" ? "learning aims" : "standards").</p>
+    <button class="btn primary" type="submit">Save</button>
+</form>

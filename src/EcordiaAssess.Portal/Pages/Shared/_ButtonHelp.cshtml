@@ -1,0 +1,10 @@
+@model IEnumerable<string>
+@if (Model.Any())
+{
+    <details class="panel">
+        <summary>Can't find a button?</summary>
+        <ul>
+            @foreach (var line in Model) { <li>@line</li> }
+        </ul>
+    </details>
+}

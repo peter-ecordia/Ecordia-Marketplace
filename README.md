@@ -1,0 +1,117 @@
+# Ecordia Assess
+
+The freelance assessor marketplace from Ecordia: training centres find, book and pay freelance assessors to assess
+learner evidence remotely or at in-person observations. Built from Peter's "Ecordia Freelance Assessor Marketplace –
+Outline Spec" (Claude Doc https://claude.ai/artifact/Vze7vCTqMufWssmNZihwFX), first phase started 2 December 2026.
+
+It is a separate system from Ecordia, built API-first (spec 10): Ecordia is its first client, and other e-portfolio
+systems connect through the same partner API. Learner evidence is never copied here: only ids, titles and the
+e-portfolio's own view links.
+
+Same stack and patterns as Ecordiatlas and Ecordiactive: .NET 10, SQL Server with row-level security, EF Core over
+hand-written add-only SQL scripts, Razor Pages, Stripe (simulated on a development copy), SendGrid email, xUnit and
+Playwright.
+
+## Projects
+
+| Project | What it is |
+| --- | --- |
+| `src/EcordiaAssess.Core` | Pure rules: money and VAT, the booking fee, quote totals, what's finally charged, working days, who may do what when. |
+| `src/EcordiaAssess.Data` | Database (`AssessDb`, RLS scope), services (bookings, assessors, centres, platform, partners), Stripe, email, webhooks, jobs, practice data. |
+| `src/EcordiaAssess.Portal` | The website for freelance assessors, centre staff and Ecordia's platform team (http://localhost:5290). Runs the jobs on a development copy. |
+| `src/EcordiaAssess.Api` | The partner API (http://localhost:5280, reference at `/docs`) and, on a development copy, the practice e-portfolio at `/dev/portfolio`. |
+| `src/EcordiaAssess.Worker` | Runs the jobs on a server. |
+| `tests/EcordiaAssess.Core.Tests` | Unit tests for the rules (`dotnet test`). |
+| `tests/e2e` | Browser tests for every role, light, dark and phone (`run-browser-tests.cmd`). |
+
+## Running it
+
+1. `powershell -ExecutionPolicy Bypass -File .\update-db.ps1` (creates database `ecordiaassess` and applies `database\*.sql`).
+2. `start-dev.cmd` (portal on 5290, API on 5280). Practice data is added the first time.
+3. Sign in at http://localhost:5290 with one of these; the link lands in `dev-emails`:
+
+| Address | Who |
+| --- | --- |
+| centre@assess.test | Sam Patel, admin of Practice Training Centre |
+| booker@assess.test | Jo Morgan, booker at Practice Training Centre |
+| assessor@assess.test | Alex Rivers: verified, VAT-registered, payouts set up |
+| new.assessor@assess.test | Priya Shah: unverified |
+| lapsed.assessor@assess.test | Chris Okafor: expired DBS |
+| platform@assess.test | Ecordia's platform team |
+
+Stripe is simulated (`/dev/stripe/*` pages) when there's no `Payments:SecretKey`; nothing leaves the machine. The
+practice e-portfolio uses the API key `ea_practice_eportfolio_key_for_development_only_0001` and centre id
+`practice-centre-1`.
+
+Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tests) against a running development copy.
+
+## What's built (phase 1)
+
+- **Assessor sign-up and accounts (spec 2):** anyone signs up with their own email, accepts the terms and data
+  processing agreement, pays a monthly or yearly listing by card and appears straight away marked Unverified.
+- **Account linking (spec 2):** the assessor makes a 6-digit code, types it into their centre account in the
+  e-portfolio, which calls `POST /v1/account-links`. The portal's header and Switch page then show the linked
+  accounts; the e-portfolio's `POST /v1/account-links/{id}/launch` signs them straight back into the freelance
+  portal. Removing a link never touches the freelance account.
+- **Profile (spec 3):** qualifications with certificates, learning aims and standards from the registers, hourly and
+  per-assessment rates, mileage, travel time, day and half-day rates, VAT number, capacity and availability, ratings.
+- **Verification (spec 4):** the first centre to confirm credentials makes them Verified (the kind of centre and the
+  date show), later confirmations are counted, centres report problems, Ecordia suspends the badge or the profile.
+- **Booking (spec 5):** search, request with chosen evidence and guidance, quote with each fee and expense on its own
+  line (hourly work capped), decline, lapse after the time limit, approve and pay as a card hold (not a charge), quote
+  changes that raise the hold.
+- **Assessment and payment (spec 6):** time-limited evidence access through signed links (logged, view only, closes
+  when the work is submitted), permission to add evidence limited to types, guidance read before starting, decision
+  and feedback, actual time and receipts (expenses without one aren't paid), the review window, automatic approval,
+  capture of the actual amount (never more than the hold) with Stripe Connect payouts and Ecordia's fee, ratings both
+  ways.
+- **Revenue (spec 7):** listing subscriptions and the booking fee (higher of a percentage or a minimum, on top of the
+  quote, plus VAT).
+- **Data protection (spec 8), keeping work on the platform (spec 9):** contact details hidden until a booking is
+  confirmed; draft terms page (`/Terms`) listing what the legal text must cover.
+- **Partner API (spec 10):** search, bookings, approving quotes, results, signed webhooks (outbox with retries), API
+  keys per partner (shown once, hashed), each centre authorising its own connection with a one-off code.
+- **Further requirements (spec 11):** cancellations (before start: hold released; after: the assessor claims time so
+  far), one chance to put work right (fixed in time: paid in full; not: refunded), automatic invoices (assessor to
+  centre, Ecordia to centre), compliance documents with expiry reminders, centre standardisation documents, reports
+  for centres (spend, turnaround, assessor performance, CSV for audit) and assessors (earnings, payouts due).
+- **Paid-features full set (Peter's standing rule):** listing prices and the booking fee changed any time on
+  Platform › Prices and fees (new purchases pay the new price); discount codes (typed or generated, percentage or
+  amount, for chosen items, first payment / every payment / first few years, last day, most uses, stop and start,
+  never deleted); VAT at 20% shown in every total; read-back from Stripe; renewal care (says it renews, reminder
+  before each renewal, stop renewing / renew after all, card and invoices page, emails for bought, failed and ended);
+  Ecordia switches a listing on for someone paying another way; everything in Stripe marked `product=ecordia-assess`
+  and `client_reference_id` starting `assess-`, and coupons name only this product's own products.
+
+## Decisions I made that Peter should confirm
+
+1. **Name and colour:** "Ecordia Assess" as Peter wrote it, with a placeholder amber accent and an "A" mark until the
+   product family sheet gives it a logo and colour.
+2. **Addresses:** placeholders `assess.ecordia.co.uk` (portal) and `assess-api.ecordia.co.uk` (API) in
+   `appsettings.json`.
+3. **Starting figures** (all changeable on Platform › Prices and fees): booking fee 10% or £5; 48 hours to reply;
+   3 working days to query; 5 working days to fix or claim. **Listing prices are not set**, so assessors can't pay
+   until Peter gives them (development copies use £25 a month / £250 a year).
+4. **Card holds last about 7 days** at the card issuer. The jobs place a fresh hold with the saved card every 6 days;
+   if the bank refuses, the centre is emailed to pay again. Bookings that run long need this; an alternative is to
+   charge up front and refund the difference.
+5. **Centre roles:** admins approve and pay, cancel, and manage the team and connections; bookers search, request,
+   add guidance, review work and rate.
+6. **Asking for a fix** is allowed once per booking, on five quality grounds. Peer review of a dispute still open
+   (spec 11) is not built yet.
+7. **Discount codes** apply to listing subscriptions only, not the booking fee.
+8. **Cancelled after starting:** if the assessor doesn't claim within the fix time, the hold is released.
+9. **Working days** skip weekends only, not bank holidays yet.
+
+## Not built yet
+
+| What | Why / next step |
+| --- | --- |
+| Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** needs an Ecordia patch using this API. |
+| Peer review of disputes by a random verified IQA (spec 11) | Next phase. |
+| Real registers | Import the LARS learning aims and Skills England standards CSVs on Platform › Registers (practice codes only so far). |
+| Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
+| Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |
+| Monthly statements for assessors' payouts, IR35 wording, final terms | Legal text to write. |
+| Phone app | The portal works on phones; no separate app. |
+| Guides | Freshdesk guides when it goes live (guides-go-live). |

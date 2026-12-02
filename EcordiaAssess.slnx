@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EcordiaAssess.Core/EcordiaAssess.Core.csproj" />
+    <Project Path="src/EcordiaAssess.Data/EcordiaAssess.Data.csproj" />
+    <Project Path="src/EcordiaAssess.Api/EcordiaAssess.Api.csproj" />
+    <Project Path="src/EcordiaAssess.Portal/EcordiaAssess.Portal.csproj" />
+    <Project Path="src/EcordiaAssess.Worker/EcordiaAssess.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EcordiaAssess.Core.Tests/EcordiaAssess.Core.Tests.csproj" />
+  </Folder>
+</Solution>

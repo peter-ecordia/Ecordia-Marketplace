@@ -1,0 +1,17 @@
+@page
+@model PayoutsModel
+@{ ViewData["Title"] = "Payouts"; var a = Model.Assessor; }
+<h1>Payouts</h1>
+<section class="panel">
+    @if (a.PayoutsReady)
+    {
+        <p><span class="chip good">Ready</span> You're set up to be paid. When a centre's charge is approved, your full quote for the work done is paid out through Stripe to your bank. Ecordia's booking fee is charged to the centre on top, not taken from you.</p>
+        <form method="post" asp-page-handler="SetUp"><button class="btn" type="submit">Change bank details</button></form>
+    }
+    else
+    {
+        <p>Centres pay through Stripe, and Stripe pays you. Set up payouts with your bank details before you send your first quote. It takes a few minutes; Stripe may ask for ID.</p>
+        @if (Model.Refresh) { <p class="error">The set-up link expired. Start again.</p> }
+        <form method="post" asp-page-handler="SetUp"><button class="btn primary" type="submit">@(a.ConnectAccountId is null ? "Set up payouts" : "Carry on setting up payouts")</button></form>
+    }
+</section>

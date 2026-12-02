@@ -1,0 +1,29 @@
+<Project>
+  <!--
+    Version stamp (29 Nov 2026). A Release build of a web project records when it was built and the commit it came
+    from, as two assembly values. BuildVersion.cs gives them out at /version.json, so anyone can tell from outside
+    which build a site is running (the guides-go-live check reads it to know what is live).
+    The commit comes from SOURCE_COMMIT when it is set (for a build with no .git folder, such as some Docker or
+    pipeline builds), otherwise from git. A Debug build is not stamped and says "development".
+  -->
+  <Target Name="EcordiaVersionStamp" BeforeTargets="GetAssemblyAttributes"
+          Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true' and '$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <StampCommit>$(SOURCE_COMMIT)</StampCommit>
+    </PropertyGroup>
+    <Exec Command="git rev-parse --short=7 HEAD" WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" ContinueOnError="true"
+          StandardOutputImportance="low" StandardErrorImportance="low" Condition="'$(StampCommit)' == ''">
+      <Output TaskParameter="ConsoleOutput" PropertyName="StampCommit" />
+    </Exec>
+    <PropertyGroup>
+      <!-- Anything that is not a commit id (git missing, not a git folder) leaves the commit empty. -->
+      <StampCommit Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(StampCommit)', '^[0-9a-fA-F]{7,40}$'))"></StampCommit>
+      <StampBuilt>$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))</StampBuilt>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyMetadata Include="BuildCommit" Value="$(StampCommit)" />
+      <AssemblyMetadata Include="BuildTimeUtc" Value="$(StampBuilt)" />
+    </ItemGroup>
+  </Target>
+</Project>

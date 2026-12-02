@@ -1,0 +1,27 @@
+@page
+@model CentreBookingsModel
+@{ ViewData["Title"] = "Bookings"; }
+<div class="head"><h1>Bookings</h1>
+<form method="get" class="filters" role="search">
+    <label>Show <select name="show" asp-for="Show">
+        <option value="open">Everything open</option><option value="action">Need you</option><option value="waiting">Waiting for a quote</option>
+        <option value="active">Booked or in progress</option><option value="closed">Finished</option><option value="all">All</option>
+    </select></label>
+    <label>Search <input type="search" name="q" value="@Model.Q" placeholder="Title or reference" /></label>
+    <button class="btn" type="submit">Show</button>
+</form></div>
+@if (Model.List.Count == 0) { <div class="panel"><p>No bookings here. <a href="/Centre/Search">Find an assessor</a>.</p></div> }
+else
+{
+    <div class="table-wrap"><table class="data">
+        <thead><tr><th>Booking</th><th>Assessor</th><th>Status</th><th>Asked by</th><th class="num">Held or paid</th></tr></thead>
+        <tbody>
+        @foreach (var (b, assessor) in Model.List)
+        {
+            <tr><td><a href="/Centre/Bookings/@b.Id">@b.Title</a><br /><span class="muted small">@b.Reference · @b.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</span></td>
+                <td>@assessor</td><td><partial name="_Status" model="b.Status" /></td><td>@b.RequestedByName</td>
+                <td class="num">@Money.Format(b.CapturedPence ?? b.HoldPence)</td></tr>
+        }
+        </tbody>
+    </table></div>
+}

@@ -1,0 +1,37 @@
+@page
+@model PartnersModel
+@{ ViewData["Title"] = "Partners and API keys"; }
+<h1>Partners and API keys</h1>
+<p class="muted">E-portfolio systems that connect through the Ecordia Assess API, Ecordia first. Each signs a data processing agreement before it gets a key. API reference: <a href="@Model.ApiUrl/docs" target="_blank" rel="noopener">@Model.ApiUrl/docs</a></p>
+@if (Model.NewKey is { } key)
+{
+    <div class="flash ok" role="status">New key for @Model.NewKeyFor. It's shown once only: copy it now and send it securely.
+        <p class="secret" id="new-key">@key</p><button class="btn small" type="button" data-copy="#new-key">Copy</button></div>
+}
+@foreach (var p in Model.Partners)
+{
+    <section class="panel">
+        <h2>@p.Partner.Name</h2>
+        <form method="post" asp-page-handler="Update" asp-route-id="@p.Partner.Id">
+            <label class="field"><span>Webhook address</span><input name="webhookUrl" type="url" value="@p.Partner.WebhookUrl" /><span class="hint">Booking events are posted here, signed with the partner's secret.</span></label>
+            <label class="field"><span>Launch address for linked accounts</span><input name="launchUrl" value="@p.Partner.LaunchUrl" /><span class="hint">Where an assessor's linked centre account opens; {externalUserId} is filled in.</span></label>
+            <label class="check"><input type="checkbox" name="dpa" value="true" checked="@(p.Partner.DpaAcceptedUtc is not null)" /> <span>Data processing agreement and marketplace terms signed@(p.Partner.DpaAcceptedUtc is { } d ? $" ({d:d MMM yyyy})" : "")</span></label>
+            <button class="btn" type="submit">Save</button>
+        </form>
+        <details style="margin-top:10px"><summary>Webhook signing secret</summary><p class="secret">@p.Partner.WebhookSecret</p></details>
+        <h3 style="margin-top:12px">API keys</h3>
+        @if (p.Keys.Count == 0) { <p>None.</p> }
+        <ul>@foreach (var k in p.Keys) { <li><code>@k.Prefix…</code> @k.Name, made @k.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")@(k.LastUsedUtc is { } lu ? $", last used {lu.ToLocalTime():d MMM HH:mm}" : ", never used") @if (k.RevokedUtc is null) { <form method="post" asp-page-handler="Revoke" class="inline"><input type="hidden" name="keyId" value="@k.Id" /><button class="btn small danger" type="submit" data-confirm="Revoke this key? The partner's calls with it stop working at once.">Revoke</button></form> } else { <span class="chip muted">Revoked</span> }</li> }</ul>
+        <form method="post" asp-page-handler="Key" asp-route-id="@p.Partner.Id" class="filters"><label>Key name <input name="name" placeholder="Production" /></label><button class="btn" type="submit">Make a new key</button></form>
+        <p class="small muted">@p.Centres centre@(p.Centres == 1 ? "" : "s") connected · @p.Pending webhook@(p.Pending == 1 ? "" : "s") waiting @if (p.LastError is { } le) { <span>· last error: @le</span> }</p>
+    </section>
+}
+<section class="panel">
+    <h2>Add a partner</h2>
+    <form method="post" asp-page-handler="Add">
+        <label class="field"><span>Name</span><input name="name" required /></label>
+        <label class="field"><span>Webhook address</span><input name="webhookUrl" type="url" /></label>
+        <label class="field"><span>Launch address for linked accounts</span><input name="launchUrl" /></label>
+        <button class="btn primary" type="submit">Add partner</button>
+    </form>
+</section>
