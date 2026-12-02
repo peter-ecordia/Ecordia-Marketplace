@@ -11,13 +11,28 @@ public sealed class PricesModel(AssessDb db, PlatformService platform, SettingsS
     public List<Price> Prices { get; private set; } = [];
     public FeeSettings Fee { get; private set; } = FeeSettings.Default;
     public TimeLimits Times { get; private set; } = TimeLimits.Default;
+    public int DisputeFee { get; private set; }
+    public int DisputeWindow { get; private set; }
+    public int AcceptHours { get; private set; }
+    public int DecideDays { get; private set; }
 
     public async Task OnGetAsync(CancellationToken ct)
     {
         Prices = await Db.Prices.AsNoTracking().OrderBy(p => p.Interval).ToListAsync(ct);
         Fee = await settings.FeeAsync(ct);
         Times = await settings.TimesAsync(ct);
+        DisputeFee = await settings.IntAsync(SettingsService.DisputeFee, 2500, ct);
+        DisputeWindow = await settings.IntAsync(SettingsService.DisputeWindowDays, 3, ct);
+        AcceptHours = await settings.IntAsync(SettingsService.ReviewerAcceptHours, 48, ct);
+        DecideDays = await settings.IntAsync(SettingsService.ReviewerDecideDays, 5, ct);
     }
+
+    public Task<IActionResult> OnPostDisputesAsync(string fee, int windowDays, int acceptHours, int decideDays, CancellationToken ct) => Try(async () =>
+    {
+        var pence = Money.Parse(fee) ?? throw ApiProblem.Invalid("Enter the review fee in pounds.");
+        await platform.SetDisputeSettingsAsync(pence, windowDays, acceptHours, decideDays, By, ct);
+        return Done("Saved. New disputes use these; disputes already open keep their fee.");
+    });
 
     public Task<IActionResult> OnPostPricesAsync(Dictionary<string, string?> prices, CancellationToken ct) => Try(async () =>
     {

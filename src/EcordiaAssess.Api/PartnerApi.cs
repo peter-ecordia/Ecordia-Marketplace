@@ -20,6 +20,7 @@ public static class PartnerApi
     public sealed record ReasonRequest(string? Reason);
     public sealed record QueryRequest(string Ground, string Detail);
     public sealed record RatingRequest(int Stars, string? Comment);
+    public sealed record StatementRequest(string? Statement);
     public sealed record LinkRequest(string Code, string ExternalUserId, string? Label);
 
     /// <summary>The partner calling (from its API key) and, for centre calls, the centre it's acting for.</summary>
@@ -112,6 +113,17 @@ public static class PartnerApi
         v1.MapPost("/bookings/{id:guid}/rating", async (Guid id, RatingRequest body, HttpContext http, BookingService bookings, CancellationToken ct) =>
             await CentreAction(http, ct, (c, a) => bookings.RateAsync(a, id, body.Stars, body.Comment, ct)));
 
+        // ---- Disputes (spec 11): peer review by an independent IQA ----
+        v1.MapPost("/bookings/{id:guid}/outcome/accept", async (Guid id, HttpContext http, BookingService bookings, CancellationToken ct) =>
+            await CentreAction(http, ct, (c, a) => bookings.AcceptOutcomeAsync(a, id, ct)))
+            .WithSummary("Accept the automatic outcome now (when it went against the centre) instead of waiting for the dispute window to close.");
+        v1.MapPost("/bookings/{id:guid}/dispute", async (Guid id, StatementRequest body, HttpContext http, DisputeService disputes, CancellationToken ct) =>
+            await CentreAction(http, ct, async (c, a) => await disputes.RaiseAsync(a, id, body.Statement, ct)))
+            .WithSummary("Send the automatic outcome to peer review by an independent IQA picked at random, with the centre's statement. Only when it went against the centre, within the dispute window. The IQA's decision is final; the side not upheld pays their fixed fee.");
+        v1.MapPost("/bookings/{id:guid}/dispute/statements", async (Guid id, StatementRequest body, HttpContext http, DisputeService disputes, CancellationToken ct) =>
+            await CentreAction(http, ct, (c, a) => disputes.AddStatementAsync(a, id, body.Statement, ct)))
+            .WithSummary("Add to what the IQA reads (up to 3 statements per side) until they decide.");
+
         // ---- Results ----
         v1.MapGet("/bookings/{id:guid}/result", async (Guid id, HttpContext http, AssessDb db, CancellationToken ct) =>
         {
@@ -188,12 +200,19 @@ public static class PartnerApi
         var db = http.RequestServices.GetRequiredService<AssessDb>();
         var b = await db.Bookings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw ApiProblem.NotFound("That booking");
         var quotes = await db.Quotes.AsNoTracking().Include(q => q.Lines).Where(q => q.BookingId == id).OrderBy(q => q.Version).ToListAsync(ct);
+        var dispute = await db.Disputes.AsNoTracking().Where(d => d.BookingId == id).OrderByDescending(d => d.CreatedUtc).FirstOrDefaultAsync(ct);
         return new
         {
             id = b.Id, reference = b.Reference, external_ref = b.ExternalRef, status = b.Status, status_label = BookingStatus.Label(b.Status), title = b.Title,
             assessor_id = b.AssessorId, mode = b.Mode, respond_by = b.RespondByUtc, approved = b.ApprovedUtc, started = b.StartedUtc, submitted = b.SubmittedUtc,
             review_ends = b.ReviewEndsUtc, fix_due = b.FixDueUtc, closed = b.ClosedUtc, hold_pence = b.HoldPence, captured_pence = b.CapturedPence, fee_pence = b.FeeTakenPence,
             allow_adding = b.AllowAdding, add_types = b.AddTypes.Split(',', StringSplitOptions.RemoveEmptyEntries),
+            pending_outcome = b.PendingOutcome, dispute_window_ends = b.DisputeWindowEndsUtc,
+            dispute = dispute is null ? null : new
+            {
+                raised_by = dispute.RaisedBy, automatic_outcome = dispute.AutomaticOutcome, status = dispute.Status, decision = dispute.Decision,
+                reasons = dispute.DecisionReasons, decided = dispute.DecidedUtc, fee_paid_by = dispute.FeePaidBy, fee_pence = dispute.FeeTotalPence ?? dispute.FeePence,
+            },
             quotes = quotes.Select(q => new
             {
                 q.Version, q.Status, q.Note, q.Reason, subtotal_pence = q.SubtotalPence, vat_pence = q.VatPence, total_pence = q.TotalPence,

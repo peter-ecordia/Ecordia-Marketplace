@@ -244,6 +244,15 @@ public sealed class FakePayments(IOptions<PaymentOptions> options, IOptions<Site
             return 0;
         }, ct);
 
+    public Task<ChargeResult> ChargeSavedCardAsync(SavedCardCharge i, CancellationToken ct) =>
+        WithStateAsync(s =>
+        {
+            if (i.PaymentMethodId == "pm_fake_needs_auth") return new ChargeResult(false, null, "The bank wants the card holder to confirm this payment.");
+            var pi = NewId(s, "pi");
+            s.Intents[pi] = new Intent { Id = pi, AmountPence = i.AmountPence, Status = "succeeded", CapturedPence = i.AmountPence, Destination = i.Destination };
+            return new ChargeResult(true, pi, null);
+        }, ct);
+
     public Task<Intent?> IntentAsync(string id, CancellationToken ct) => WithStateAsync(s => s.Intents.GetValueOrDefault(id), ct);
 
     public Task<string> CreatePayoutAccountAsync(Guid assessorId, string email, CancellationToken ct) =>

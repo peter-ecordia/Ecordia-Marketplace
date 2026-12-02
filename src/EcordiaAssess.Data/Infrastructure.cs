@@ -134,6 +134,10 @@ public sealed class SettingsService(AssessDb db)
     public const string RenewalYearDays = "renewal.reminder_days_year";
     public const string RenewalMonthDays = "renewal.reminder_days_month";
     public const string ComplianceDays = "compliance.reminder_days";
+    public const string DisputeFee = "dispute.fee_pence";
+    public const string DisputeWindowDays = "time.dispute_window_working_days";
+    public const string ReviewerAcceptHours = "time.reviewer_accept_hours";
+    public const string ReviewerDecideDays = "time.reviewer_decide_working_days";
 
     public async Task<Dictionary<string, string>> AllAsync(CancellationToken ct = default) =>
         await db.Settings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, ct);

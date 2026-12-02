@@ -1,0 +1,36 @@
+@page
+@model ReviewsModel
+@{ ViewData["Title"] = "Peer reviews"; var a = Model.Assessor; }
+<h1>Peer reviews</h1>
+<p class="muted">When a centre and an assessor still disagree after the automatic rules, an independent IQA picked at random from the marketplace reviews the work and what both sides say. Their decision is final, and they're paid a fixed fee (@Money.Format(Model.FeePence) plus VAT if you're VAT-registered) by whichever side they don't uphold.</p>
+<section class="panel">
+    <h2>Reviewing disputes</h2>
+    @if (Model.Gaps.Count > 0)
+    {
+        <p>To be picked, you need to:</p>
+        <ul>@foreach (var g in Model.Gaps) { <li>@g</li> }</ul>
+    }
+    else if (a.ReviewsDisputes) { <p><span class="chip good">Ready</span> You can be picked to review disputes. You're never picked for a centre you've worked for.</p> }
+    <form method="post" asp-page-handler="OptIn">
+        <label class="check"><input type="checkbox" role="switch" name="on" value="true" checked="@a.ReviewsDisputes" /> <span>I'm an IQA and willing to review disputes for the fixed fee</span></label>
+        <button class="btn" type="submit">Save</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Reviews you've been asked to do</h2>
+    @if (Model.List.Count == 0) { <p>None yet.</p> }
+    else
+    {
+        <div class="table-wrap"><table class="data">
+            <thead><tr><th>Booking</th><th>Asked</th><th>Status</th><th>By when</th></tr></thead>
+            <tbody>
+            @foreach (var (i, d, b) in Model.List)
+            {
+                <tr><td><a href="/Assessor/Reviews/@d.Id">@b.Title</a><br /><span class="muted small">@b.Reference</span></td><td>@i.CreatedUtc.ToLocalTime().ToString("d MMM yyyy")</td>
+                    <td><span class="chip @(i.Status switch { "invited" => "action", "accepted" => "info", "decided" => "good", _ => "muted" })">@(i.Status switch { "invited" => "Waiting for your answer", "accepted" => "Reviewing", "decided" => "Decided", "declined" => "Declined", _ => "Passed to another IQA" })</span></td>
+                    <td class="small">@(i.Status == "invited" ? $"Answer by {i.RespondByUtc.ToLocalTime():d MMM, HH:mm}" : i.Status == "accepted" ? $"Decide by {i.DecideByUtc?.ToLocalTime():d MMM}" : "")</td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</section>

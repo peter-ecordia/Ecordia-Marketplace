@@ -23,7 +23,7 @@ public static class DevSeeder
     public static async Task SeedAsync(AssessDb db, CancellationToken ct = default)
     {
         using var _ = DbScope.Use(DbScope.ForPlatform());
-        if (await db.Centres.AnyAsync(ct)) return;
+        if (await db.Centres.AnyAsync(ct)) { await AddReviewersAsync(db, ct); return; }
         var now = DateTime.UtcNow;
 
         (string Kind, string Code, string Title, string Level)[] register =
@@ -81,6 +81,7 @@ public static class DevSeeder
         Qual(a3, "a1", "A1 Assess candidate performance");
 
         await db.SaveChangesAsync(ct);
+        await AddReviewersAsync(db, ct);
 
         Account Acc(string email, string first, string last)
         {
@@ -120,5 +121,39 @@ public static class DevSeeder
             var f = Files.Store(db, new Upload("certificate.pdf", "application/pdf", "%PDF-1.4\n% practice certificate\n"u8.ToArray()), a.Id, null);
             db.Qualifications.Add(new Qualification { Id = Guid.CreateVersion7(), AssessorId = a.Id, Kind = kind, Title = title, AwardedOn = today.AddYears(-6), FileId = f.Id, CreatedUtc = now });
         }
+    }
+
+    /// <summary>
+    /// Practice IQAs who review disputes (2 Dec 2026), added to any development copy that doesn't have them:
+    /// iqa@assess.test (Morgan Reid) and iqa2@assess.test (Sasha Lee, VAT-registered). Verified, IQA-qualified, opted
+    /// in, payouts set up, and never booked by the practice centre, so they're independent of its bookings.
+    /// </summary>
+    public static async Task AddReviewersAsync(AssessDb db, CancellationToken ct = default)
+    {
+        using var _ = DbScope.Use(DbScope.ForPlatform());
+        if (await db.Accounts.AnyAsync(a => a.Email == "iqa@assess.test", ct)) return;
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+        foreach (var (email, first, last, vat) in new[] { ("iqa@assess.test", "Morgan", "Reid", (string?)null), ("iqa2@assess.test", "Sasha", "Lee", "GB987654321") })
+        {
+            var acc = new Account { Id = Guid.CreateVersion7(), Email = email, FirstName = first, LastName = last, CreatedUtc = now };
+            db.Accounts.Add(acc);
+            var a = new Assessor
+            {
+                Id = Guid.CreateVersion7(), AccountId = acc.Id, DisplayName = $"{first} {last}", Headline = "IQA and assessor, care sector (practice)",
+                Bio = "A practice IQA for trying peer review. Nothing here is real.", ContactEmail = email, Postcode = "M1", Remote = true, InPerson = false,
+                HourlyPence = 4000, Status = Core.AssessorStatus.Listed, ArrangedUntil = today.AddYears(1), ArrangedNote = "Practice data",
+                VerifiedUtc = now.AddDays(-90), VerifiedByKind = "college", VerifiedCount = 2, VatNumber = vat, ReviewsDisputes = true,
+                TermsAcceptedUtc = now, DpaAcceptedUtc = now, ConnectAccountId = "acct_practice_" + first.ToLowerInvariant(), PayoutsReady = true,
+                StripeCustomerId = "cus_practice_" + first.ToLowerInvariant(), CreatedUtc = now,
+            };
+            db.Assessors.Add(a);
+            db.Qualifications.Add(new Qualification { Id = Guid.CreateVersion7(), AssessorId = a.Id, Kind = "iqa", Title = "Level 4 Award in the Internal Quality Assurance of Assessment Processes and Practice", AwardedOn = today.AddYears(-5), CreatedUtc = now });
+            if (await db.Register.AnyAsync(r => r.Kind == "standard" && r.Code == "PR0001", ct)) db.AssessorSkills.Add(new AssessorSkill { AssessorId = a.Id, Kind = "standard", Code = "PR0001" });
+        }
+        // The practice assessors get a card on file (simulated), so a review fee can be taken from them if they lose.
+        foreach (var x in await db.Assessors.Where(x => x.StripeCustomerId == null && x.ArrangedNote == "Practice data").ToListAsync(ct))
+            x.StripeCustomerId = "cus_practice_" + x.Id.ToString("N")[..8];
+        await db.SaveChangesAsync(ct);
     }
 }

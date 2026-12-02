@@ -55,6 +55,11 @@ public sealed record OffSessionHold(Guid BookingId, string Reference, string Cus
 /// <param name="NeedsCard">The bank wants the card holder present (3-D Secure): the centre is sent to pay again.</param>
 public sealed record HoldResult(bool Placed, string? PaymentIntentId, bool NeedsCard, string? Problem);
 
+/// <summary>A one-off charge to a saved card, paid to a Connect account (the IQA's review fee). PaymentMethodId null: the customer's default card.</summary>
+public sealed record SavedCardCharge(Guid Reference, string CustomerId, string? PaymentMethodId, int AmountPence, string Destination, string Description);
+
+public sealed record ChargeResult(bool Charged, string? PaymentIntentId, string? Problem);
+
 public sealed record StripeEvent(string Id, string Type, System.Text.Json.JsonElement Object);
 
 public sealed class PaymentException(string message) : Exception(message);
@@ -83,6 +88,8 @@ public interface IPayments
     /// <summary>Takes <paramref name="amountPence"/> of the hold (never more); the assessor gets it less the application fee. 0 releases it.</summary>
     Task CaptureAsync(string paymentIntentId, int amountPence, int applicationFeePence, CancellationToken ct);
     Task ReleaseAsync(string paymentIntentId, CancellationToken ct);
+    /// <summary>Charges a saved card at once (no hold), all of it to the destination (Ecordia keeps nothing).</summary>
+    Task<ChargeResult> ChargeSavedCardAsync(SavedCardCharge input, CancellationToken ct);
 
     // Assessor payouts
     Task<string> CreatePayoutAccountAsync(Guid assessorId, string email, CancellationToken ct);

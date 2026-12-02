@@ -75,9 +75,18 @@ public sealed class AssessJobs(IServiceScopeFactory scopes, IHttpClientFactory h
             await bookings.CompleteAsync(b, Actor.System, ct);
         }
 
-        // A fix not made in time: the centre is refunded. A cancellation claim not made: the hold goes.
+        // A fix not made in time: the automatic outcome is a refund (after the dispute window). A cancellation claim
+        // not made: the hold goes.
         foreach (var b in await db.Bookings.Where(b => b.Status == BookingStatus.FixRequested && b.FixDueUtc < now).Take(50).ToListAsync(ct))
-            await bookings.RefundAsync(b, ct);
+            await bookings.FixMissedAsync(b, ct);
+        // The dispute window closed with nobody sending it to peer review: the automatic outcome goes through.
+        foreach (var b in await db.Bookings.Where(b => b.Status == BookingStatus.OutcomePending && b.DisputeWindowEndsUtc < now).Take(50).ToListAsync(ct))
+        {
+            db.BookingEvents.Add(new BookingEvent { BookingId = b.Id, CentreId = b.CentreId, AssessorId = b.AssessorId, Type = "outcome_applied", Text = "Nobody sent it to peer review in time, so the automatic outcome went through.", Actor = "Ecordia Assess", CreatedUtc = now });
+            await bookings.ApplyOutcomeAsync(b, b.PendingOutcome ?? Outcomes.Pay, Actor.System, ct);
+        }
+        // Peer review: IQAs who don't reply or decide in time are replaced by another picked at random.
+        await sp.GetRequiredService<DisputeService>().ChaseReviewersAsync(ct);
         foreach (var b in await db.Bookings.Where(b => b.Status == BookingStatus.CancelClaim && b.FixDueUtc < now).Take(50).ToListAsync(ct))
             await bookings.CloseUnclaimedAsync(b, ct);
 

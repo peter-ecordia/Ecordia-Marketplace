@@ -23,13 +23,17 @@ public static class BookingStatus
     public const string Refunded = "refunded";
     public const string Cancelled = "cancelled";
     public const string CancelClaim = "cancel_claim";
+    /// <summary>The automatic rule has decided (paid in full, or refunded); the losing side can still send it to peer review.</summary>
+    public const string OutcomePending = "outcome_pending";
+    /// <summary>With an independent IQA for peer review; the hold stays until they decide.</summary>
+    public const string Disputed = "disputed";
 
-    public static readonly string[] Open = [Requested, Quoted, Approved, InProgress, ChangeRequested, Submitted, FixRequested, CancelClaim];
+    public static readonly string[] Open = [Requested, Quoted, Approved, InProgress, ChangeRequested, Submitted, FixRequested, CancelClaim, OutcomePending, Disputed];
     public static readonly string[] Closed = [Declined, Lapsed, Withdrawn, Completed, Refunded, Cancelled];
     /// <summary>The assessor can open the evidence (spec 6: temporary access for the length of the booking).</summary>
     public static readonly string[] EvidenceOpen = [Approved, InProgress, ChangeRequested, FixRequested];
     /// <summary>Money is held on the centre's card.</summary>
-    public static readonly string[] Held = [Approved, InProgress, ChangeRequested, Submitted, FixRequested, CancelClaim];
+    public static readonly string[] Held = [Approved, InProgress, ChangeRequested, Submitted, FixRequested, CancelClaim, OutcomePending, Disputed];
 
     public static bool IsOpen(string s) => Open.Contains(s);
 
@@ -49,6 +53,8 @@ public static class BookingStatus
         Refunded => "Refunded",
         Cancelled => "Cancelled",
         CancelClaim => "Cancelled: claim for work so far",
+        OutcomePending => "Outcome decided: can go to peer review",
+        Disputed => "With an IQA for peer review",
         _ => s,
     };
 
@@ -58,7 +64,7 @@ public static class BookingStatus
         Quoted or ChangeRequested or Submitted => "action",
         Approved or InProgress => "info",
         Completed => "good",
-        FixRequested or CancelClaim => "warn",
+        FixRequested or CancelClaim or OutcomePending or Disputed => "warn",
         Declined or Lapsed or Withdrawn or Refunded or Cancelled => "muted",
         _ => "neutral",
     };

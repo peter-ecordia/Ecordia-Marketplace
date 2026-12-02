@@ -22,6 +22,10 @@ public sealed class BookingView
     public List<Rating> Ratings { get; init; } = [];
     public List<Invoice> Invoices { get; init; } = [];
     public int EvidenceViews { get; init; }
+    /// <summary>database/003: the latest dispute, and what both sides told the IQA.</summary>
+    public Dispute? Dispute { get; init; }
+    public List<DisputeStatement> Statements { get; init; } = [];
+    public int DisputeFeePence { get; init; }
 
     public Quote? Current => Quotes.OrderByDescending(q => q.Version).FirstOrDefault();
     public Quote? Approved => Quotes.Where(q => q.Status == "approved").OrderByDescending(q => q.Version).FirstOrDefault();
@@ -36,6 +40,7 @@ public sealed class BookingView
         var b = await db.Bookings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (b is null) return null;
         var assessor = await db.Assessors.AsNoTracking().FirstAsync(a => a.Id == b.AssessorId, ct);
+        var dispute = await db.Disputes.AsNoTracking().Where(d => d.BookingId == id).OrderByDescending(d => d.CreatedUtc).FirstOrDefaultAsync(ct);
         return new BookingView
         {
             Booking = b,
@@ -53,6 +58,9 @@ public sealed class BookingView
             Ratings = await db.Ratings.AsNoTracking().Where(r => r.BookingId == id).ToListAsync(ct),
             Invoices = await db.Invoices.AsNoTracking().Where(i => i.BookingId == id).OrderBy(i => i.Number).ToListAsync(ct),
             EvidenceViews = await db.AccessLogs.AsNoTracking().CountAsync(l => l.BookingId == id && l.What == "evidence", ct),
+            Dispute = dispute,
+            Statements = dispute is null ? [] : await db.DisputeStatements.AsNoTracking().Where(s => s.DisputeId == dispute.Id).OrderBy(s => s.CreatedUtc).ToListAsync(ct),
+            DisputeFeePence = await db.Settings.AsNoTracking().Where(s => s.Key == SettingsService.DisputeFee).Select(s => s.Value).FirstOrDefaultAsync(ct) is { } f && int.TryParse(f, out var fee) ? fee : 2500,
         };
     }
 

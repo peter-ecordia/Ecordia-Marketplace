@@ -65,6 +65,19 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
   and feedback, actual time and receipts (expenses without one aren't paid), the review window, automatic approval,
   capture of the actual amount (never more than the hold) with Stripe Connect payouts and Ecordia's fee, ratings both
   ways.
+- **Disputes and peer review by an independent IQA (spec 11, added 2 Dec 2026):** the automatic rule decides first
+  (fix made in time: paid in full; not made: refunded) but waits for a dispute window, with the hold still in place.
+  The side it went against can accept it at once or send it to peer review with a statement. An IQA is picked at
+  random from those who have opted in, are listed and Verified, hold an IQA qualification and have payouts set up,
+  and are independent: never the booking's assessor or anyone the centre has booked; those who assess the same
+  standard or aim are preferred. The IQA accepts or declines (declining covers knowing a side), sees the evidence
+  through signed view-only links, the work, the fix request and both sides' statements, and decides; their decision
+  is final. The side not upheld pays the IQA's fixed fee (plus VAT if the IQA is VAT-registered) by card, straight
+  to the IQA; if it can't be taken it's recorded as owed and Ecordia is told. IQAs who don't answer or decide in time
+  are replaced at random. Ecordia only watches (Platform › Disputes); the fee and time limits are on Platform ›
+  Prices and fees; the API has `/dispute`, `/dispute/statements` and `/outcome/accept`, and webhooks
+  `booking.outcome_pending`, `booking.disputed`, `dispute.reviewer_assigned` (give the IQA view-only access),
+  `dispute.reviewer_removed` and `dispute.decided`.
 - **Revenue (spec 7):** listing subscriptions and the booking fee (higher of a percentage or a minimum, on top of the
   quote, plus VAT).
 - **Data protection (spec 8), keeping work on the platform (spec 9):** contact details hidden until a booking is
@@ -97,18 +110,21 @@ Tests: `dotnet test` (29 unit tests) and `run-browser-tests.cmd` (60 browser tes
    charge up front and refund the difference.
 5. **Centre roles:** admins approve and pay, cancel, and manage the team and connections; bookers search, request,
    add guidance, review work and rate.
-6. **Asking for a fix** is allowed once per booking, on five quality grounds. Peer review of a dispute still open
-   (spec 11) is not built yet.
+6. **Asking for a fix** is allowed once per booking, on five quality grounds.
 7. **Discount codes** apply to listing subscriptions only, not the booking fee.
 8. **Cancelled after starting:** if the assessor doesn't claim within the fix time, the hold is released.
 9. **Working days** skip weekends only, not bank holidays yet.
+10. **Peer review starting figures:** £25 review fee before VAT; 3 working days to send an outcome to peer review;
+    48 hours for an IQA to accept; 5 working days to decide. The IQA's name isn't shown to the two sides. Each side can
+    add up to 3 statements. Disputes apply to a fix (made or missed), not to cancellation claims. An assessor who loses
+    pays with the card saved with their listing; one paying by invoice has no card, so the fee is recorded as owed.
 
 ## Not built yet
 
 | What | Why / next step |
 | --- | --- |
 | Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** needs an Ecordia patch using this API. |
-| Peer review of disputes by a random verified IQA (spec 11) | Next phase. |
+| Practice IQAs | iqa@assess.test and iqa2@assess.test review disputes on a development copy. |
 | Real registers | Import the LARS learning aims and Skills England standards CSVs on Platform › Registers (practice codes only so far). |
 | Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
 | Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |

@@ -119,6 +119,9 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<JobLockRow> JobLocks => Set<JobLockRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<Dispute> Disputes => Set<Dispute>();
+    public DbSet<DisputeStatement> DisputeStatements => Set<DisputeStatement>();
+    public DbSet<DisputeInvite> DisputeInvites => Set<DisputeInvite>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -176,6 +179,9 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         b.Entity<AuditLog>().ToTable("AuditLog");
         b.Entity<JobLockRow>().ToTable("JobLock").HasKey(j => j.Name);
         b.Entity<DataProtectionKey>().ToTable("DataProtectionKey");
+        b.Entity<Dispute>(e => { e.ToTable("Dispute", t => t.UseSqlOutputClause(false)); e.Property(x => x.FeeVatRate).HasPrecision(5, 4); });
+        b.Entity<DisputeStatement>().ToTable("DisputeStatement", t => t.UseSqlOutputClause(false));
+        b.Entity<DisputeInvite>().ToTable("DisputeInvite");
 
         // The foreign keys in database/001, so EF saves rows in the right order (the entities have no navigations).
         void Fk<TDep, TPrin>(System.Linq.Expressions.Expression<Func<TDep, object?>> key) where TDep : class where TPrin : class =>
@@ -215,5 +221,10 @@ public sealed class AssessDb(DbContextOptions<AssessDb> options) : DbContext(opt
         Fk<BookingEvent, Booking>(x => x.BookingId);
         Fk<Invoice, Booking>(x => x.BookingId);
         Fk<WebhookDelivery, Partner>(x => x.PartnerId);
+        Fk<Dispute, Booking>(x => x.BookingId);
+        Fk<Dispute, Assessor>(x => x.ReviewerId);
+        Fk<DisputeStatement, Dispute>(x => x.DisputeId);
+        Fk<DisputeInvite, Dispute>(x => x.DisputeId);
+        Fk<DisputeInvite, Assessor>(x => x.ReviewerId);
     }
 }

@@ -9,7 +9,7 @@ namespace EcordiaAssess.Portal.Pages.Centre.Bookings;
 /// One booking, from the centre's side. Approving and paying (and quote changes and cancelling, which move money) are
 /// for the centre's admins; bookers request, add guidance, review the work and rate.
 /// </summary>
-public sealed class CentreBookingModel(AssessDb db, BookingService bookings) : CentrePage(db)
+public sealed class CentreBookingModel(AssessDb db, BookingService bookings, DisputeService disputes) : CentrePage(db)
 {
     public BookingView View { get; private set; } = null!;
     public Booking B => View.Booking;
@@ -102,6 +102,38 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings) : C
         return url is null ? Failed("This evidence has no link.", new { id }) : Redirect(url);
     }, new { id });
 
+
+    /// <summary>Peer review (spec 11): what was typed is kept if there's a problem.</summary>
+    public string? PostedStatement { get; private set; }
+
+    public Task<IActionResult> OnPostAcceptOutcomeAsync(Guid id, CancellationToken ct) => Try(async () =>
+    {
+        if (AdminOnly() is { } no) return no;
+        await bookings.AcceptOutcomeAsync(Session.Actor, id, ct);
+        return Done("Outcome accepted.", null, null, null, new { id });
+    }, new { id });
+
+    public Task<IActionResult> OnPostDisputeAsync(Guid id, string? statement, CancellationToken ct)
+    {
+        PostedStatement = statement;
+        return TryKeep(async () =>
+        {
+        if (AdminOnly() is { } no) return no;
+            await disputes.RaiseAsync(Session.Actor, id, statement, ct);
+            return Done("Sent to peer review. An independent IQA is being picked at random; the hold stays until they decide.", null, null, null, new { id });
+        }, async () => View = (await BookingView.LoadAsync(Db, id, ct))!);
+    }
+
+    public Task<IActionResult> OnPostStatementAsync(Guid id, string? statement, CancellationToken ct)
+    {
+        PostedStatement = statement;
+        return TryKeep(async () =>
+        {
+            await disputes.AddStatementAsync(Session.Actor, id, statement, ct);
+            return Done("Statement added for the IQA.", null, null, null, new { id });
+        }, async () => View = (await BookingView.LoadAsync(Db, id, ct))!);
+    }
+
     /// <summary>Why a button isn't showing ("Can't find a button?").</summary>
     public IEnumerable<string> ButtonHelp()
     {
@@ -113,6 +145,8 @@ public sealed class CentreBookingModel(AssessDb db, BookingService bookings) : C
         if (BookingActions.CentreCanReview(s) && View.Query is not null) yield return "Ask for a fix: the assessor has already had their one chance to put this right.";
         if (!BookingActions.CentreCanWithdraw(s) && !BookingActions.CentreCanCancel(s)) yield return "Withdraw or Cancel: not possible once the work is submitted or the booking has closed.";
         if (!BookingActions.CentreCanRate(s)) yield return "Rate the assessor: once the booking is paid or closed.";
+        if (s != BookingStatus.OutcomePending || B.PendingOutcome != Outcomes.Pay) yield return "Send to peer review: only when the automatic outcome goes against you (the fix was made in time) and before it goes through.";
+        else if (!IsAdmin) yield return "Send to peer review and Accept the outcome: only your centre's admins can, because they move money.";
         yield return "Download evidence: evidence can be viewed in the learner's portfolio but never downloaded here.";
     }
 }

@@ -32,3 +32,14 @@
         <button class="btn primary" type="submit">Save</button>
     </form>
 </section>
+<section class="panel">
+    <h2>Peer review of disputes</h2>
+    <p class="muted small">An independent IQA, picked at random, decides disputes still open after the automatic rules. The side they don't uphold pays this fixed fee (plus VAT if the IQA is VAT-registered), all of it to the IQA.</p>
+    <form method="post" asp-page-handler="Disputes">
+        <label class="field"><span>IQA review fee before VAT (£)</span><input name="fee" value="@((Model.DisputeFee / 100m).ToString("0.00"))" inputmode="decimal" /></label>
+        <label class="field"><span>Working days the losing side has to send an outcome to peer review</span><input name="windowDays" type="number" min="1" max="30" value="@Model.DisputeWindow" /></label>
+        <label class="field"><span>Hours an IQA has to accept or decline</span><input name="acceptHours" type="number" min="1" max="336" value="@Model.AcceptHours" /></label>
+        <label class="field"><span>Working days an IQA has to decide</span><input name="decideDays" type="number" min="1" max="30" value="@Model.DecideDays" /></label>
+        <button class="btn primary" type="submit">Save peer review settings</button>
+    </form>
+</section>

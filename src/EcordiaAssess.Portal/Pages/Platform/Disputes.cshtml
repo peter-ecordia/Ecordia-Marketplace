@@ -1,0 +1,25 @@
+@page
+@model PlatformDisputesModel
+@{ ViewData["Title"] = "Disputes"; }
+<h1>Disputes</h1>
+<p class="muted">Ecordia doesn't decide disputes: independent IQAs, picked at random, do. This page is for keeping an eye on them: disputes with no IQA available, and review fees that couldn't be taken.</p>
+<div class="cards">
+    <div class="card static"><div class="v">@Model.List.Count(x => x.Dispute.Status != DisputeStatus.Decided)</div><div class="l">Open</div></div>
+    <div class="card static"><div class="v">@Model.List.Count(x => x.Dispute.Status == DisputeStatus.NoReviewer)</div><div class="l">No IQA available</div></div>
+    <div class="card static"><div class="v">@Model.List.Count(x => x.Dispute.FeeStatus == "owed")</div><div class="l">Fees owed</div></div>
+    <div class="card static"><div class="v">@Model.Reviewers</div><div class="l">IQAs ready to review</div></div>
+</div>
+<div class="table-wrap"><table class="data">
+    <thead><tr><th>Booking</th><th>Raised by</th><th>Status</th><th>IQA</th><th>Decision</th><th>Fee</th></tr></thead>
+    <tbody>
+    @foreach (var x in Model.List)
+    {
+        var d = x.Dispute;
+        <tr><td>@x.Title<br /><span class="muted small">@x.Reference · @d.CreatedUtc.ToLocalTime().ToString("d MMM yyyy") · @x.Centre and @x.Assessor</span></td>
+            <td>@d.RaisedBy</td><td><span class="chip @(d.Status == DisputeStatus.Decided ? "good" : d.Status == DisputeStatus.NoReviewer ? "warn" : "info")">@DisputeStatus.Label(d.Status)</span><br /><span class="small muted">@x.Invites IQA@(x.Invites == 1 ? "" : "s") asked</span></td>
+            <td>@(x.Reviewer ?? "–")</td><td>@(d.Decision is null ? "–" : $"Upheld the {d.Decision}")</td>
+            <td class="small">@(d.FeeTotalPence is { } f ? $"{Money.Format(f)} from the {d.FeePaidBy}" : Money.Format(d.FeePence) + " + any VAT")@if (d.FeeStatus == "owed") { <br /><span class="chip warn">Owed</span> <span>@d.FeeProblem</span> }</td></tr>
+    }
+    @if (Model.List.Count == 0) { <tr><td colspan="6">No disputes.</td></tr> }
+    </tbody>
+</table></div>

@@ -18,7 +18,7 @@ test('7.1 Public pages', async ({ page }) => {
 
 test('7.2 Assessor pages', async ({ page }) => {
   await signIn(page, people.assessor);
-  for (const url of ['/Assessor', '/Assessor/Jobs?show=all', '/Assessor/Profile', '/Assessor/Skills', '/Assessor/Credentials', '/Assessor/Listing', '/Assessor/Payouts', '/Assessor/Reports', '/Assessor/Links'])
+  for (const url of ['/Assessor', '/Assessor/Jobs?show=all', '/Assessor/Profile', '/Assessor/Skills', '/Assessor/Credentials', '/Assessor/Listing', '/Assessor/Payouts', '/Assessor/Reports', '/Assessor/Links', '/Assessor/Reviews'])
     await check(page, url);
   await page.goto('/Assessor/Jobs?show=all');
   const first = page.locator('table.data a').first();
@@ -35,8 +35,15 @@ test('7.3 Centre pages', async ({ page }) => {
   await check(page, await page.getByRole('link', { name: 'View profile' }).first().getAttribute('href') ?? '/Centre');
 });
 
+test("7.5 An IQA's reviews and review page", async ({ page }) => {
+  await signIn(page, 'iqa@assess.test');
+  await check(page, '/Assessor/Reviews');
+  const href = await page.locator('table.data a').first().getAttribute('href').catch(() => null);
+  if (href) await check(page, href);
+});
+
 test('7.4 Platform pages', async ({ page }) => {
   await signIn(page, people.platform);
-  for (const url of ['/Platform', '/Platform/Prices', '/Platform/Discounts', '/Platform/Assessors', '/Platform/Centres', '/Platform/Problems', '/Platform/Partners', '/Platform/Registers', '/Platform/Audit'])
+  for (const url of ['/Platform', '/Platform/Prices', '/Platform/Discounts', '/Platform/Assessors', '/Platform/Centres', '/Platform/Problems', '/Platform/Disputes', '/Platform/Partners', '/Platform/Registers', '/Platform/Audit'])
     await check(page, url);
 });

@@ -223,6 +223,34 @@ public sealed class StripePayments(HttpClient http, IOptions<PaymentOptions> opt
         catch (PaymentException) { /* already released or captured */ }
     }
 
+    public async Task<ChargeResult> ChargeSavedCardAsync(SavedCardCharge i, CancellationToken ct)
+    {
+        try
+        {
+            var pm = i.PaymentMethodId;
+            if (pm is null)
+            {
+                // The customer's default card (an assessor's, saved with their listing subscription).
+                var customer = await SendAsync(HttpMethod.Get, $"customers/{i.CustomerId}", null, ct);
+                pm = customer.TryGetProperty("invoice_settings", out var inv) ? Id(inv, "default_payment_method") : "";
+                if (string.IsNullOrEmpty(pm))
+                {
+                    var list = await SendAsync(HttpMethod.Get, $"payment_methods?customer={Uri.EscapeDataString(i.CustomerId)}&type=card&limit=1", null, ct);
+                    pm = list.GetProperty("data").EnumerateArray().Select(x => Str(x, "id")).FirstOrDefault();
+                }
+                if (string.IsNullOrEmpty(pm)) return new ChargeResult(false, null, "There's no card on file.");
+            }
+            var pi = await SendAsync(HttpMethod.Post, "payment_intents",
+            [
+                new("amount", i.AmountPence.ToString(CultureInfo.InvariantCulture)), new("currency", "gbp"), new("customer", i.CustomerId),
+                new("payment_method", pm), new("off_session", "true"), new("confirm", "true"), new("transfer_data[destination]", i.Destination),
+                new("description", i.Description), new("metadata[reference]", i.Reference.ToString()), .. Marks("metadata"),
+            ], ct, idempotencyKey: $"charge-{i.Reference}");
+            return Str(pi, "status") == "succeeded" ? new ChargeResult(true, Str(pi, "id"), null) : new ChargeResult(false, Str(pi, "id"), "The bank wants the card holder to confirm this payment.");
+        }
+        catch (PaymentException e) { return new ChargeResult(false, null, e.Message); }
+    }
+
     public async Task<string> CreatePayoutAccountAsync(Guid assessorId, string email, CancellationToken ct) =>
         Str(await SendAsync(HttpMethod.Post, "accounts",
         [

@@ -157,7 +157,16 @@ test('3.9 The fix made in time is paid in full: the actual amount, never more th
   await page.locator('textarea[name="feedback"]').fill('Criteria 4.1 and 4.2 are met by the reflective account; 4.3 by the witness statement. All met.');
   await page.getByRole('button', { name: 'Submit the fix' }).or(page.getByRole('button', { name: 'Submit' })).first().click();
   await expect(page.locator('.flash.ok')).toContainText('paid in full');
-  await expect(page.locator('.chip', { hasText: 'Paid' })).toBeVisible();
+  // The automatic outcome waits for the dispute window; the assessor can't dispute an outcome that went their way.
+  await expect(page.locator('.chip', { hasText: 'Outcome decided' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send to peer review' })).toHaveCount(0);
+
+  // The centre accepts the outcome rather than waiting: paid now.
+  await signIn(page, people.centreAdmin);
+  await page.goto(bookingUrl);
+  await expect(page.getByText(/The assessor is paid in full on .*, unless you send it to peer review/)).toBeVisible();
+  await page.getByRole('button', { name: 'Accept the outcome now' }).click();
+  await expect(page.locator('.chip', { hasText: 'Paid' }).first()).toBeVisible();
   // 2.5 h x £35 + £8 = £95.50 + VAT £19.10 = £114.60 to the assessor; fee £9.55 + VAT £1.91.
   await expect(page.getByText('£114.60').first()).toBeVisible();
 });

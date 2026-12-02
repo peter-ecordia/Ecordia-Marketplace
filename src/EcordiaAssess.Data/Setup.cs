@@ -41,6 +41,7 @@ public static class Setup
         services.AddScoped<CentreService>();
         services.AddScoped<PlatformService>();
         services.AddScoped<PartnerService>();
+        services.AddScoped<DisputeService>();
         services.AddSingleton<AssessJobs>();
         return services;
     }

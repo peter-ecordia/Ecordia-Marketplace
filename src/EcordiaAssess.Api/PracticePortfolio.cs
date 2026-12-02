@@ -108,8 +108,9 @@ public static class PracticePortfolio
             if (claims is not { } c)
                 return Html("Sign in to the e-portfolio", "<p>This evidence opens for a centre user, or for a booked assessor through their link from Ecordia Assess. That link has expired or isn't valid.</p>");
             var add = c.GetProperty("add").GetBoolean();
+            var who = c.TryGetProperty("reviewer", out var rv) && rv.ValueKind == JsonValueKind.String ? "the independent IQA reviewing a dispute" : "the booked assessor";
             return Html(e.Title, $"""
-                <p class="muted">Practice evidence for {E(e.Learner)}. View only: no download. Opened by the booked assessor through Ecordia Assess (booking {E(c.GetProperty("reference").GetString())}).</p>
+                <p class="muted">Practice evidence for {E(e.Learner)}. View only: no download. Opened by {who} through Ecordia Assess (booking {E(c.GetProperty("reference").GetString())}).</p>
                 <section><p>Lorem ipsum practice content standing in for the learner's real evidence.</p></section>
                 <p>{(add ? $"You may add: {E(c.GetProperty("types").GetString() is { Length: > 0 } t ? t : "any evidence")}. It's marked as added by you." : "View only: this centre hasn't allowed you to add evidence.")}</p>
                 """);

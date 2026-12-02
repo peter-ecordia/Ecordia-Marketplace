@@ -465,13 +465,12 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
         var result = claimOnly ? null : new { decision = input.Decision, feedback = input.Feedback!.Trim(), hours_worked = hours > 0 ? hours : (decimal?)null };
         if (wasFix)
         {
-            // The automatic rule (spec 11): the fix made within the time allowed is paid in full.
+            // The automatic rule (spec 11): the fix made within the time allowed is paid in full, once the centre has
+            // had its chance to send it to peer review.
             var query = await db.BookingQueries.Where(q => q.BookingId == b.Id && q.ClosedUtc == null).FirstOrDefaultAsync(ct);
             if (query is not null) { query.Outcome = "fixed"; query.ClosedUtc = now; }
-            Event(b, "fixed", "The assessor made the fix in time, so they're paid in full.", actor);
             Webhooks.Queue(db, b, Webhooks.Submitted, new { result, claim_pence = settlement.WorkPence, round = 2 });
-            await db.SaveChangesAsync(ct);
-            await CompleteAsync(b, actor, ct);
+            await OutcomePendingAsync(b, Outcomes.Pay, actor, ct);
             return;
         }
         b.Status = BookingStatus.Submitted;
@@ -590,22 +589,77 @@ public sealed class BookingService(AssessDb db, IPayments payments, SettingsServ
         finally { if (opened) await conn.CloseAsync(); }
     }
 
-    /// <summary>The fix wasn't made in time: the centre is refunded (the hold is released). Run by the jobs.</summary>
-    public async Task RefundAsync(Booking b, CancellationToken ct)
+    /// <summary>The fix wasn't made in time (run by the jobs): the automatic outcome is a refund, once the assessor has had their chance to send it to peer review.</summary>
+    public async Task FixMissedAsync(Booking b, CancellationToken ct)
     {
-        if (b.PaymentIntentId is { } pi) await payments.ReleaseAsync(pi, ct);
         var query = await db.BookingQueries.Where(q => q.BookingId == b.Id && q.ClosedUtc == null).FirstOrDefaultAsync(ct);
         if (query is not null) { query.Outcome = "not_fixed"; query.ClosedUtc = DateTime.UtcNow; }
+        await OutcomePendingAsync(b, Outcomes.Refund, Actor.System, ct);
+    }
+
+    /// <summary>
+    /// The automatic rule has decided. The hold stays; the side it went against has the dispute window to send it to
+    /// an independent IQA for peer review (or accept it at once). If neither, the jobs apply it when the window closes.
+    /// </summary>
+    private async Task OutcomePendingAsync(Booking b, string outcome, Actor actor, CancellationToken ct)
+    {
+        var days = await settings.IntAsync(SettingsService.DisputeWindowDays, 3, ct);
+        b.Status = BookingStatus.OutcomePending;
+        b.PendingOutcome = outcome;
+        b.DisputeWindowEndsUtc = WorkingDays.AddUtc(DateTime.UtcNow, days);
+        var when = b.DisputeWindowEndsUtc.Value.ToLocalTime().ToString("dddd d MMMM, HH:mm");
+        Event(b, "outcome_pending", outcome == Outcomes.Pay
+            ? $"The assessor made the fix in time, so they're paid in full on {when}, unless the centre sends it to peer review by an independent IQA before then."
+            : $"The fix wasn't made in time, so the centre is refunded on {when}, unless the assessor sends it to peer review by an independent IQA before then.", actor);
+        Webhooks.Queue(db, b, Webhooks.OutcomePending, new { outcome, dispute_window_ends = b.DisputeWindowEndsUtc });
+        await db.SaveChangesAsync(ct);
+        var fee = Money.Format(await settings.IntAsync(SettingsService.DisputeFee, 2500, ct));
+        if (outcome == Outcomes.Pay)
+        {
+            await notify.ToCentreAsync(b, "The fix is in", $"The assessor made the fix in time, so they'll be paid in full on {when}. If you think the work still isn't right, you can send it to peer review by an independent IQA before then; whoever the IQA doesn't uphold pays their {fee} fee plus any VAT.", ct);
+            await notify.ToAssessorAsync(b, "Fix received", $"You made the fix in time, so you'll be paid in full on {when}, unless the centre sends it to peer review first.", ct);
+        }
+        else
+        {
+            await notify.ToAssessorAsync(b, "The fix wasn't made in time", $"The centre will be refunded on {when}. If you think that's wrong, you can send it to peer review by an independent IQA before then; whoever the IQA doesn't uphold pays their {fee} fee plus any VAT.", ct);
+            await notify.ToCentreAsync(b, "Refund on its way", $"The assessor didn't make the fix in time, so the hold on your card will be released on {when}, unless the assessor sends it to peer review first.", ct);
+        }
+    }
+
+    /// <summary>The side the outcome went against accepts it now, rather than waiting for the window to close.</summary>
+    public async Task AcceptOutcomeAsync(Actor actor, Guid bookingId, CancellationToken ct)
+    {
+        var b = await LoadAsync(bookingId, actor, ct);
+        Require(b.Status == BookingStatus.OutcomePending && b.PendingOutcome is not null, "There's no outcome waiting on this booking.");
+        var side = actor.Type is "partner" ? "centre" : actor.Type;
+        Require(Outcomes.DisputedBy(b.PendingOutcome!) == side, "Only the side the outcome went against can accept it early.");
+        Event(b, "outcome_accepted", $"The {side} accepted the outcome.", actor);
+        await ApplyOutcomeAsync(b, b.PendingOutcome!, actor, ct);
+    }
+
+    /// <summary>Puts an outcome into effect: pay the assessor for the work claimed, or release the hold.</summary>
+    public async Task ApplyOutcomeAsync(Booking b, string outcome, Actor actor, CancellationToken ct)
+    {
+        b.PendingOutcome = null;
+        b.DisputeWindowEndsUtc = null;
+        if (outcome == Outcomes.Pay) await CompleteAsync(b, actor, ct);
+        else await RefundAsync(b, actor, ct);
+    }
+
+    /// <summary>The centre is refunded: the hold is released in full.</summary>
+    public async Task RefundAsync(Booking b, Actor actor, CancellationToken ct)
+    {
+        if (b.PaymentIntentId is { } pi) await payments.ReleaseAsync(pi, ct);
         b.Status = BookingStatus.Refunded;
         b.ClosedUtc = DateTime.UtcNow;
         b.AccessEndsUtc = DateTime.UtcNow;
         b.CapturedPence = 0;
-        Event(b, "refunded", "The fix wasn't made in time, so the hold on the centre's card was released in full.", Actor.System);
+        Event(b, "refunded", "The centre is refunded: the hold on its card was released in full.", actor);
         Webhooks.Queue(db, b, Webhooks.Refunded);
         Webhooks.Queue(db, b, Webhooks.AccessEnded);
         await db.SaveChangesAsync(ct);
-        await notify.ToCentreAsync(b, "Hold released", "The assessor didn't make the fix in time, so nothing has been charged and the hold on your card is released.", ct);
-        await notify.ToAssessorAsync(b, "Booking closed without payment", "The fix wasn't made in the time allowed, so the centre has been refunded.", ct);
+        await notify.ToCentreAsync(b, "Hold released", "Nothing has been charged for this booking and the hold on your card is released.", ct);
+        await notify.ToAssessorAsync(b, "Booking closed without payment", "The centre has been refunded for this booking.", ct);
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -719,12 +773,14 @@ public sealed record InvoiceLine(string Label, decimal Quantity, int UnitPence, 
 /// </summary>
 public static class EvidenceLinks
 {
-    public static string Signed(string viewUrl, string secret, Booking b, BookingEvidence ev, DateTime expiresUtc)
+    /// <param name="reviewerId">An IQA reviewing a dispute: view only, never adding evidence.</param>
+    public static string Signed(string viewUrl, string secret, Booking b, BookingEvidence ev, DateTime expiresUtc, Guid? reviewerId = null)
     {
         var payload = JsonSerializer.Serialize(new
         {
             booking = b.Id, reference = b.Reference, assessor = b.AssessorId, evidence = ev.ExternalId, learner = ev.LearnerRef,
-            add = b.AllowAdding, types = b.AddTypes, exp = new DateTimeOffset(expiresUtc).ToUnixTimeSeconds(),
+            add = reviewerId is null && b.AllowAdding, types = reviewerId is null ? b.AddTypes : "", reviewer = reviewerId,
+            exp = new DateTimeOffset(expiresUtc).ToUnixTimeSeconds(),
         });
         var body = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payload)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var token = $"{body}.{Secrets.Hmac(secret, body)}";

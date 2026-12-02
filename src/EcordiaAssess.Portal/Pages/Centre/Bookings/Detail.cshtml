@@ -84,6 +84,8 @@
     <section class="panel"><h2>Approved quote</h2><partial name="_Quote" model="approved" /></section>
 }
 
+<partial name="_Dispute" model='new DisputePanel(Model.View, "centre", Model.IsAdmin, Model.PostedStatement)' />
+
 @if (v.Results.Count > 0)
 {
     <section class="panel"><h2>The assessor's decision and feedback</h2>

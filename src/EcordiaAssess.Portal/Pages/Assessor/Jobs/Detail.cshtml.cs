@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace EcordiaAssess.Portal.Pages.Assessor.Jobs;
 
 /// <summary>One booking, from the assessor's side: quote or decline, start, open evidence, change the quote, submit, fix, claim, rate.</summary>
-public sealed class JobModel(AssessDb db, BookingService bookings) : AssessorPage(db)
+public sealed class JobModel(AssessDb db, BookingService bookings, DisputeService disputes) : AssessorPage(db)
 {
     public BookingView View { get; private set; } = null!;
     public Booking B => View.Booking;
@@ -139,7 +139,7 @@ public sealed class JobModel(AssessDb db, BookingService bookings) : AssessorPag
             ToUpload(c.Receipt))).ToList();
         await bookings.SubmitAsync(Session.Actor, id, new SubmitInput(decision, feedback, list), ct);
         var b = await bookings.LoadAsync(id, Session.Actor, ct);
-        return Back(b.Status == BookingStatus.Completed ? "Fix submitted in time, so you're paid in full."
+        return Back(b.Status == BookingStatus.OutcomePending ? $"Fix submitted in time, so you're paid in full on {b.DisputeWindowEndsUtc?.ToLocalTime():dddd d MMMM}, unless the centre sends it to peer review first."
             : "Submitted. The centre has its review window; then the charge is approved automatically.");
     }, Reload(id));
     }
@@ -149,6 +149,36 @@ public sealed class JobModel(AssessDb db, BookingService bookings) : AssessorPag
         await bookings.RateAsync(Session.Actor, id, stars, comment, ct);
         return Back("Thanks for rating the centre.");
     }, new { id });
+
+
+    /// <summary>Peer review (spec 11): what was typed is kept if there's a problem.</summary>
+    public string? PostedStatement { get; private set; }
+
+    public Task<IActionResult> OnPostAcceptOutcomeAsync(Guid id, CancellationToken ct) => Try(async () =>
+    {
+        await bookings.AcceptOutcomeAsync(Session.Actor, id, ct);
+        return Done("Outcome accepted.", null, null, null, new { id });
+    }, new { id });
+
+    public Task<IActionResult> OnPostDisputeAsync(Guid id, string? statement, CancellationToken ct)
+    {
+        PostedStatement = statement;
+        return TryKeep(async () =>
+        {
+            await disputes.RaiseAsync(Session.Actor, id, statement, ct);
+            return Done("Sent to peer review. An independent IQA is being picked at random; the hold stays until they decide.", null, null, null, new { id });
+        }, Reload(id));
+    }
+
+    public Task<IActionResult> OnPostStatementAsync(Guid id, string? statement, CancellationToken ct)
+    {
+        PostedStatement = statement;
+        return TryKeep(async () =>
+        {
+            await disputes.AddStatementAsync(Session.Actor, id, statement, ct);
+            return Done("Statement added for the IQA.", null, null, null, new { id });
+        }, Reload(id));
+    }
 
     /// <summary>Why a button isn't showing ("Can't find a button?").</summary>
     public IEnumerable<string> ButtonHelp()
@@ -160,6 +190,7 @@ public sealed class JobModel(AssessDb db, BookingService bookings) : AssessorPag
         if (!BookingActions.AssessorCanChangeQuote(s)) yield return "Ask for a quote change: only once booked and before you submit; if one is already waiting, the centre has to decide it first.";
         if (!BookingActions.AssessorCanSubmit(s) && s != BookingStatus.CancelClaim) yield return "Submit: after you press Start, or when the centre asks for a fix.";
         if (!BookingActions.CentreCanRate(s)) yield return "Rate the centre: once the booking is paid or closed.";
+        if (s != BookingStatus.OutcomePending || B.PendingOutcome != Outcomes.Refund) yield return "Send to peer review: only when the automatic outcome goes against you (a fix not made in time) and before it goes through.";
         yield return "Cancel: only the centre can cancel a booking. If you can't do it, decline before you quote, or speak to the centre.";
     }
 }

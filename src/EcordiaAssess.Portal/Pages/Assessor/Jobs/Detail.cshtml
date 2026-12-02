@@ -171,6 +171,8 @@
     <div class="note">Submitted. The centre can query time, receipts or quality until @b.ReviewEndsUtc?.ToLocalTime().ToString("dddd d MMMM, HH:mm"); after that the charge is approved automatically and you're paid.</div>
 }
 
+<partial name="_Dispute" model='new DisputePanel(Model.View, "assessor", true, Model.PostedStatement)' />
+
 @if (v.Results.Count > 0)
 {
     <section class="panel"><h2>What you submitted</h2>

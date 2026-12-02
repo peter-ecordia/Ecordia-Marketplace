@@ -1,0 +1,102 @@
+@page "/Assessor/Reviews/{id:guid}"
+@model ReviewModel
+@{
+    var c = Model.Case; var d = c.Dispute; var i = c.Invite; var b = c.Booking;
+    ViewData["Title"] = "Peer review";
+    var fee = ReviewFee.For(d.FeePence, d.FeeVatRate ?? Model.Assessor.VatRate);
+}
+<p><a href="/Assessor/Reviews">← Peer reviews</a></p>
+<div class="head"><div><h1>Peer review: @b.Title</h1><p class="muted">@b.Reference · @c.CentreName (@CentreKinds.Label(c.CentreKind).ToLowerInvariant()) and assessor @c.AssessorName</p></div>
+    <span class="chip @(d.Status == DisputeStatus.Decided ? "good" : "warn")">@DisputeStatus.Label(d.Status)</span></div>
+
+<section class="panel">
+    <h2>The dispute</h2>
+    <p>The centre asked the assessor to put the work right@(c.Query is { } q ? $" ({QueryGrounds.Label(q.Ground).ToLowerInvariant()})" : ""). The automatic rule decided: <strong>@Outcomes.Label(d.AutomaticOutcome).ToLowerInvariant()</strong>. The @d.RaisedBy disagrees and sent it to you.</p>
+    @if (c.Query is { } query) { <p><strong>What the centre asked to be put right:</strong><br /><span style="white-space:pre-wrap">@query.Detail</span></p> }
+    <p>You decide on quality only: whether the work was put right as asked. Disagreeing with the learner's outcome isn't a reason to refuse payment. <strong>Your decision is final.</strong> Your fee is @Money.Format(fee.TotalPence)@(fee.VatPence > 0 ? " including VAT" : ""), paid by whichever side you don't uphold.</p>
+</section>
+
+@if (i.Status == "invited")
+{
+    <section class="panel">
+        <h2>Can you review it?</h2>
+        <p>Please answer by @i.RespondByUtc.ToLocalTime().ToString("dddd d MMMM, HH:mm"). If you accept, you'll see the evidence, the assessor's work and both sides' statements, and have @Model.DecideDays working days to decide. <strong>Decline if you know either side</strong> or can't do it in time.</p>
+        <div class="actions">
+            <form method="post" asp-page-handler="Accept" asp-route-id="@d.Id" class="inline"><button class="btn primary" type="submit">Accept the review</button></form>
+        </div>
+        <details style="margin-top:12px"><summary>Decline</summary>
+            <form method="post" asp-page-handler="Decline" asp-route-id="@d.Id">
+                <label class="field"><span>Reason (only Ecordia sees it)</span><input name="reason" maxlength="500" /></label>
+                <button class="btn danger" type="submit">Decline</button>
+            </form>
+        </details>
+    </section>
+}
+else if (i.Status is "declined" or "lapsed")
+{
+    <div class="note">This review has gone to another IQA.</div>
+}
+else
+{
+    <div class="grid cols-2">
+        <section class="panel">
+            <h2>Evidence (@c.Evidence.Count)</h2>
+            @if (c.Evidence.Count == 0) { <p>No evidence: an observation.</p> }
+            <ul class="evidence-list">
+                @foreach (var e in c.Evidence)
+                {
+                    <li><span>@e.Title @if (e.LearnerRef is { } lr) { <span class="muted small">(@lr)</span> }</span>
+                        @if (d.Status == DisputeStatus.WithReviewer && e.ViewUrl is not null) { <a class="btn small" href="/Assessor/Reviews/@d.Id?handler=Evidence&amp;evidenceId=@e.Id" rel="noopener">Open<span class="sr-only"> @e.Title</span></a> }</li>
+                }
+            </ul>
+            <p class="muted small">View only in the learner's e-portfolio; every view is logged and access ends when you decide.</p>
+            @if (c.Documents.Count > 0)
+            {
+                <h3>Centre guidance and receipts</h3>
+                <ul>@foreach (var doc in c.Documents) { <li><a href="/Assessor/Reviews/@d.Id?handler=Document&amp;documentId=@doc.Id" target="_blank">@doc.Title</a> <span class="muted small">(@doc.Kind)</span></li> }</ul>
+            }
+            @if (c.Skill is { } sk) { <p class="small">@(sk.Kind == "aim" ? "Learning aim" : "Standard"): @sk.Title (@sk.Code)</p> }
+        </section>
+        <section class="panel">
+            <h2>The assessor's work</h2>
+            @foreach (var r in c.Results)
+            {
+                <p><strong>@(r.Round == 1 ? "First submission" : "After the fix"), @r.CreatedUtc.ToLocalTime().ToString("d MMM yyyy"):</strong> @Decisions.Label(r.Decision)</p>
+                <p style="white-space:pre-wrap">@r.Feedback</p>
+            }
+            @if (c.Results.Count < 2 && d.AutomaticOutcome == Outcomes.Refund) { <p class="note">No fix was submitted in time.</p> }
+        </section>
+    </div>
+    <section class="panel">
+        <h2>What each side says</h2>
+        @foreach (var s in c.Statements)
+        {
+            <p><strong>@(s.From == "centre" ? "Centre" : "Assessor")</strong> <span class="muted small">@s.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm")</span><br /><span style="white-space:pre-wrap">@s.Text</span></p>
+        }
+    </section>
+    @if (d.Status == DisputeStatus.WithReviewer)
+    {
+        <section class="panel">
+            <h2>Your decision</h2>
+            <p>Decide by @i.DecideByUtc?.ToLocalTime().ToString("dddd d MMMM, HH:mm"), or it goes to another IQA.</p>
+            <form method="post" asp-page-handler="Decide" asp-route-id="@d.Id">
+                <fieldset><legend>Who do you uphold?</legend>
+                    <label class="check"><input type="radio" name="decision" value="assessor" checked="@(Model.PostedDecision == "assessor")" /> <span>The assessor: the work was put right as asked, so they're paid in full</span></label>
+                    <label class="check"><input type="radio" name="decision" value="centre" checked="@(Model.PostedDecision == "centre")" /> <span>The centre: the work wasn't put right as asked, so the centre is refunded</span></label>
+                </fieldset>
+                <label class="field"><span>Your reasons (both sides see them)</span><textarea name="reasons" rows="6" style="max-width:none">@Model.PostedReasons</textarea></label>
+                <button class="btn primary" type="submit" data-confirm="Send your decision? It's final.">Send my final decision</button>
+            </form>
+            <details style="margin-top:12px"><summary>I can't finish this review</summary>
+                <form method="post" asp-page-handler="Decline" asp-route-id="@d.Id">
+                    <label class="field"><span>Reason (only Ecordia sees it)</span><input name="reason" maxlength="500" /></label>
+                    <button class="btn danger" type="submit">Step down</button>
+                </form>
+            </details>
+        </section>
+    }
+    else if (d.Status == DisputeStatus.Decided)
+    {
+        <div class="note"><strong>You upheld the @d.Decision.</strong> Fee @Money.Format(d.FeeTotalPence), paid by the @d.FeePaidBy@(d.FeeStatus == "owed" ? " (not taken yet: Ecordia is following it up)" : "").<br /><span style="white-space:pre-wrap">@d.DecisionReasons</span></div>
+    }
+}

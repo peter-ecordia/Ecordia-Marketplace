@@ -37,6 +37,12 @@ public static class Webhooks
     public const string Refunded = "booking.refunded";
     public const string Cancelled = "booking.cancelled";
     public const string AccessEnded = "booking.access_ended";
+    public const string OutcomePending = "booking.outcome_pending";
+    public const string Disputed = "booking.disputed";
+    /// <summary>An IQA accepted the review: give them view-only access to the booking's evidence, like the assessor.</summary>
+    public const string ReviewerAssigned = "dispute.reviewer_assigned";
+    public const string ReviewerRemoved = "dispute.reviewer_removed";
+    public const string DisputeDecided = "dispute.decided";
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 

@@ -42,6 +42,20 @@ public sealed class PlatformService(AssessDb db, IPayments payments, SettingsSer
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Peer review: the IQA's fixed fee (before VAT) and the time limits.</summary>
+    public async Task SetDisputeSettingsAsync(int feePence, int windowDays, int acceptHours, int decideDays, string by, CancellationToken ct)
+    {
+        if (feePence is < 0 or > 1000_00) throw ApiProblem.Invalid("The review fee must be between £0 and £1,000.");
+        if (windowDays is < 1 or > 30 || decideDays is < 1 or > 30) throw ApiProblem.Invalid("Working days must be between 1 and 30.");
+        if (acceptHours is < 1 or > 336) throw ApiProblem.Invalid("The time to accept must be between 1 hour and 2 weeks.");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        await settings.SetAsync(SettingsService.DisputeFee, feePence.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.DisputeWindowDays, windowDays.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.ReviewerAcceptHours, acceptHours.ToString(inv), by, ct);
+        await settings.SetAsync(SettingsService.ReviewerDecideDays, decideDays.ToString(inv), by, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     // Discount codes: never deleted, so who used each one is kept. Stopped and started again any time.
     public async Task<DiscountCode> CreateDiscountAsync(DiscountInput i, string by, CancellationToken ct)
     {

@@ -1,0 +1,54 @@
+@model DisputePanel
+@{
+    var v = Model.View; var b = v.Booking; var d = v.Dispute;
+    var loser = b.PendingOutcome is { } po ? Outcomes.DisputedBy(po) : null;
+    var url = Model.Side == "centre" ? $"/Centre/Bookings/{b.Id}" : $"/Assessor/Jobs/{b.Id}";
+}
+@if (b.Status == BookingStatus.OutcomePending && b.PendingOutcome is { } outcome)
+{
+    <section class="panel" id="outcome">
+        <h2>@(outcome == Outcomes.Pay ? "The fix was made in time" : "The fix wasn't made in time")</h2>
+        <p><strong>@Outcomes.Label(outcome)</strong> on @b.DisputeWindowEndsUtc?.ToLocalTime().ToString("dddd d MMMM, HH:mm"), unless @(loser == Model.Side ? "you send" : $"the {loser} sends") it to peer review before then. The hold stays on the card meanwhile.</p>
+        @if (loser == Model.Side && Model.CanAct)
+        {
+            <p>If you think the outcome is wrong, an independent IQA, picked at random from the marketplace, can review the work and what both sides say. <strong>Their decision is final</strong>, and whoever they don't uphold pays their fixed fee of @Money.Format(v.DisputeFeePence) (plus VAT if the IQA is VAT-registered). Ecordia isn't involved in deciding.</p>
+            <div class="actions">
+                <form method="post" action="@url?handler=AcceptOutcome" class="inline">@Html.AntiForgeryToken()<button class="btn" type="submit">Accept the outcome now</button></form>
+            </div>
+            <details style="margin-top:12px" open="@(Model.PostedStatement is not null)"><summary>Send it to peer review by an independent IQA</summary>
+                <form method="post" action="@url?handler=Dispute">
+                    @Html.AntiForgeryToken()
+                    <label class="field"><span>Your statement for the IQA</span><textarea name="statement" rows="6" style="max-width:none">@Model.PostedStatement</textarea><span class="hint">Say what's wrong and why, so the IQA can check it against the evidence, the feedback and the centre's request.</span></label>
+                    <button class="btn danger" type="submit">Send to peer review</button>
+                </form>
+            </details>
+        }
+        else if (loser == Model.Side) { <p class="note">Ask one of your centre's admins to accept the outcome or send it to peer review.</p> }
+    </section>
+}
+@if (d is not null && (b.Status == BookingStatus.Disputed || d.Status == DisputeStatus.Decided))
+{
+    <section class="panel" id="dispute">
+        <div class="head"><h2>Peer review by an independent IQA</h2><span class="chip @(d.Status == DisputeStatus.Decided ? "good" : "warn")">@DisputeStatus.Label(d.Status)</span></div>
+        <p>The @d.RaisedBy sent the automatic outcome (@Outcomes.Label(d.AutomaticOutcome).ToLowerInvariant()) to peer review on @d.CreatedUtc.ToLocalTime().ToString("d MMMM yyyy"). @(d.Status == DisputeStatus.Decided ? "" : "The hold stays on the card until the IQA decides.")</p>
+        @if (d.Status == DisputeStatus.NoReviewer) { <p class="note">No independent IQA is available yet. Ecordia Assess keeps looking as IQAs join, and tells you when one accepts.</p> }
+        @if (d.Status == DisputeStatus.Decided)
+        {
+            <div class="note"><strong>The IQA upheld the @d.Decision: @(d.Decision == "assessor" ? "the assessor is paid in full" : "the centre is refunded").</strong> Their decision is final.<br /><span style="white-space:pre-wrap">@d.DecisionReasons</span></div>
+            <p class="small">Review fee: @Money.Format(d.FeeTotalPence) paid by the @d.FeePaidBy@(d.FeeStatus == "owed" ? " (not taken yet: Ecordia will be in touch)" : ", taken by card").</p>
+        }
+        <h3>What each side told the IQA</h3>
+        @foreach (var s in v.Statements)
+        {
+            <p><strong>@(s.From == "centre" ? "Centre" : "Assessor")</strong> <span class="muted small">@s.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm")</span><br /><span style="white-space:pre-wrap">@s.Text</span></p>
+        }
+        @if (b.Status == BookingStatus.Disputed)
+        {
+            <form method="post" action="@url?handler=Statement">
+                @Html.AntiForgeryToken()
+                <label class="field"><span>Add a statement for the IQA</span><textarea name="statement" rows="4" style="max-width:none">@Model.PostedStatement</textarea><span class="hint">Up to 3 each. The other side sees what you write.</span></label>
+                <button class="btn" type="submit">Add statement</button>
+            </form>
+        }
+    </section>
+}

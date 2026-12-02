@@ -136,6 +136,8 @@ public sealed class Assessor
     public DateTime? LinkCodeExpiresUtc { get; set; }
     public int RatingCount { get; set; }
     public int RatingTotal { get; set; }
+    /// <summary>database/003: an IQA who has opted in to reviewing disputes.</summary>
+    public bool ReviewsDisputes { get; set; }
     public DateTime CreatedUtc { get; set; }
 
     public bool VatRegistered => !string.IsNullOrWhiteSpace(VatNumber);
@@ -352,6 +354,9 @@ public sealed class Booking
     public string? CancelledBy { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
+    /// <summary>database/003: the automatic outcome waiting for the dispute window ("pay" or "refund").</summary>
+    public string? PendingOutcome { get; set; }
+    public DateTime? DisputeWindowEndsUtc { get; set; }
 }
 
 public sealed class BookingEvidence
@@ -530,6 +535,54 @@ public sealed class AuditLog
     public string? TargetId { get; set; }
     public string? Details { get; set; }
     public string? Ip { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class Dispute
+{
+    public Guid Id { get; set; }
+    public Guid BookingId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public string RaisedBy { get; set; } = "centre";
+    public Guid? RaisedByAccount { get; set; }
+    public string AutomaticOutcome { get; set; } = Core.Outcomes.Pay;
+    public string Status { get; set; } = Core.DisputeStatus.FindingReviewer;
+    public Guid? ReviewerId { get; set; }
+    public int FeePence { get; set; }
+    public decimal? FeeVatRate { get; set; }
+    public string? Decision { get; set; }
+    public string? DecisionReasons { get; set; }
+    public DateTime? DecidedUtc { get; set; }
+    public string? FeePaidBy { get; set; }
+    public string? FeeStatus { get; set; }
+    public int? FeeTotalPence { get; set; }
+    public string? FeePaymentIntentId { get; set; }
+    public string? FeeProblem { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class DisputeStatement
+{
+    public Guid Id { get; set; }
+    public Guid DisputeId { get; set; }
+    public Guid CentreId { get; set; }
+    public Guid AssessorId { get; set; }
+    public string From { get; set; } = "centre";
+    public Guid? AccountId { get; set; }
+    public string Text { get; set; } = "";
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class DisputeInvite
+{
+    public Guid Id { get; set; }
+    public Guid DisputeId { get; set; }
+    public Guid ReviewerId { get; set; }
+    public string Status { get; set; } = "invited";
+    public string? DeclineReason { get; set; }
+    public DateTime RespondByUtc { get; set; }
+    public DateTime? DecideByUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
 }
 

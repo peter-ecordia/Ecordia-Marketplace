@@ -128,6 +128,27 @@ public sealed class AssessorService(AssessDb db, IPayments payments, Notifier no
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>What an IQA still needs before they can be picked to review disputes (empty: ready).</summary>
+    public async Task<List<string>> ReviewerGapsAsync(Assessor a, CancellationToken ct)
+    {
+        var gaps = new List<string>();
+        if (!await db.Qualifications.AnyAsync(q => q.AssessorId == a.Id && q.Kind == "iqa", ct)) gaps.Add("Add your IQA qualification (Credentials).");
+        if (a.VerifiedUtc is null || a.BadgeSuspendedUtc is not null) gaps.Add("Be Verified by a centre.");
+        if (!a.InSearch(DateTime.UtcNow)) gaps.Add("Have a paid listing that's shown in search.");
+        if (!a.PayoutsReady) gaps.Add("Set up payouts, so the review fee can be paid to you.");
+        return gaps;
+    }
+
+    /// <summary>IQAs opt in (or out) of being picked at random to review disputes.</summary>
+    public async Task SetReviewingAsync(Assessor a, bool on, CancellationToken ct)
+    {
+        if (on && !await db.Qualifications.AnyAsync(q => q.AssessorId == a.Id && q.Kind == "iqa", ct))
+            throw ApiProblem.Invalid("Add your IQA qualification on Credentials first: only IQAs review disputes.");
+        a.ReviewsDisputes = on;
+        Audit.Add(db, "assessor", a.Id.ToString(), on ? "reviewer.opted_in" : "reviewer.opted_out", "assessor", a.Id.ToString());
+        await db.SaveChangesAsync(ct);
+    }
+
     // -----------------------------------------------------------------------------------------------------------
     // Listing subscription
     // -----------------------------------------------------------------------------------------------------------
