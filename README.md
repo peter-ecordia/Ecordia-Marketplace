@@ -194,7 +194,7 @@ Tests: `dotnet test` (56 unit tests) and `run-browser-tests.cmd` (the browser te
 
 | What | Why / next step |
 | --- | --- |
-| Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** Planned 2 Dec 2026 (Claude Doc https://claude.ai/artifact/YEoGsv599ZSKA55yv5hKnE): the assessor becomes an additional assessor of the booked learners in Ecordia and assesses in Ecordiapp (no Ecordiapp change); Part A here, Ecordia patch 32. Waits for Peter's six decisions. |
+| Ecordia's side: Connect screen, booking from chosen evidence, showing results in the portfolio, "Link to my freelance account", the switcher | **[Waiting for Ecordia]** Planned 2 Dec 2026 (Claude Doc https://claude.ai/artifact/YEoGsv599ZSKA55yv5hKnE): assessors never get an Ecordia account or use the website; Open in Ecordiapp with a one-time code, Ecordia serves only the shared items and saves decisions under one Ecordia Assess user per centre (made on first use). Part A here, Ecordia patch 32, Ecordiapp mode later. |
 | Practice IQAs | iqa@assess.test and iqa2@assess.test review disputes on a development copy. |
 | Real Stripe test run | Run in Stripe test mode with a key and the webhook (`/stripe/webhook` on the portal), as for Ecordiatlas. |
 | Partner charging (share of the booking fee or a flat fee) | Spec 12 decision still to make. |
