@@ -47,3 +47,15 @@ test('7.4 Platform pages', async ({ page }) => {
   for (const url of ['/Platform', '/Platform/Prices', '/Platform/Discounts', '/Platform/Assessors', '/Platform/Centres', '/Platform/Problems', '/Platform/Disputes', '/Platform/Partners', '/Platform/Registers', '/Platform/Audit'])
     await check(page, url);
 });
+
+test('7.6 Development copy: practice people sign in in one click, the link shown on screen (and it passes axe)', async ({ page }) => {
+  await page.goto('/SignIn');
+  await expect(page.getByRole('heading', { name: 'Practice people (development copy only)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Jo Morgan, centre booker' }).click();
+  await expect(page.getByText('no real email is sent')).toBeVisible();
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(r.violations.map(v => v.id)).toEqual([]);
+  await page.getByRole('link', { name: 'Open the sign-in link' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/Centre/);
+});

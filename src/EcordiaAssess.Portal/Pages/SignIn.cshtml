@@ -7,6 +7,10 @@
     {
         <div class="panel" role="status">
             <p><strong>Check your email.</strong> If <strong>@Model.Email</strong> has an Ecordia Assess account, we've sent a sign-in link. It works once, for 15 minutes.</p>
+            @if (Model.DevLink is not null)
+            {
+                <p><strong>Development copy:</strong> no real email is sent. <a class="btn primary" href="@Model.DevLink">Open the sign-in link</a></p>
+            }
             <p><a href="/SignIn">Use a different email</a></p>
         </div>
     }
@@ -22,6 +26,17 @@
             </label>
             <button class="btn primary" type="submit">Email me a sign-in link</button>
         </form>
+        @if (Model.IsDevelopment)
+        {
+            <div class="panel">
+                <h2>Practice people (development copy only)</h2>
+                <p class="muted">Pick one to get their sign-in link on screen.</p>
+                @foreach (var p in SignInModel.PracticePeople)
+                {
+                    <form method="post" class="actions"><input type="hidden" name="Email" value="@p.Email" /><button class="btn" type="submit">@p.Who</button> <span class="muted">@p.Email</span></form>
+                }
+            </div>
+        }
         <div class="panel">
             <h2>New to Ecordia Assess?</h2>
             <div class="actions"><a class="btn" href="/Join/Centre">Sign up your centre</a> <a class="btn" href="/Join/Assessor">Sign up as an assessor</a></div>

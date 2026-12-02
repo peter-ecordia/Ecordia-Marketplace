@@ -28,7 +28,8 @@ Playwright.
 
 1. `powershell -ExecutionPolicy Bypass -File .\update-db.ps1` (creates database `ecordiaassess` and applies `database\*.sql`).
 2. `start-dev.cmd` (portal on 5290, API on 5280). Practice data is added the first time.
-3. Sign in at http://localhost:5290 with one of these; the link lands in `dev-emails`:
+3. Sign in at http://localhost:5290/SignIn: on a development copy the page lists the practice people, and picking one
+   (or typing any address) shows the sign-in link on screen. It is also written to `dev-emails`:
 
 | Address | Who |
 | --- | --- |

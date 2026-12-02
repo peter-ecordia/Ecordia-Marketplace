@@ -8,13 +8,30 @@ using Microsoft.Extensions.Options;
 namespace EcordiaAssess.Portal.Pages;
 
 /// <summary>Everyone signs in with an emailed link. The page says the same either way, so it can't be used to find out who has an account.</summary>
-public sealed class SignInModel(AssessDb db, IOptions<SiteOptions> site, Notifier notify) : PageModel
+public sealed class SignInModel(AssessDb db, IOptions<SiteOptions> site, Notifier notify, IWebHostEnvironment env) : PageModel
 {
     [BindProperty, Required(ErrorMessage = "Enter your email address."), EmailAddress(ErrorMessage = "Enter a valid email address.")]
     public string Email { get; set; } = "";
 
     public bool Sent { get; private set; }
     public string? Problem { get; private set; }
+
+    /// <summary>Development copies only: the link is shown on screen as well as "emailed" to dev-emails, so nobody has to open a file to sign in.</summary>
+    public string? DevLink { get; private set; }
+    public bool IsDevelopment => env.IsDevelopment();
+
+    /// <summary>The practice people a development copy is seeded with (README), for one-click sign-in.</summary>
+    public static readonly (string Email, string Who)[] PracticePeople =
+    [
+        ("centre@assess.test", "Sam Patel, centre admin"),
+        ("booker@assess.test", "Jo Morgan, centre booker"),
+        ("assessor@assess.test", "Alex Rivers, verified assessor"),
+        ("new.assessor@assess.test", "Priya Shah, unverified assessor"),
+        ("lapsed.assessor@assess.test", "Chris Okafor, expired DBS"),
+        ("iqa@assess.test", "Morgan Reid, IQA peer reviewer"),
+        ("iqa2@assess.test", "Sasha Lee, IQA peer reviewer"),
+        ("platform@assess.test", "Ecordia's platform team"),
+    ];
 
     public void OnGet(bool expired = false, bool ended = false) =>
         Problem = expired ? "That sign-in link has expired or was already used. Ask for a new one." : ended ? "Please sign in again." : null;
@@ -38,6 +55,7 @@ public sealed class SignInModel(AssessDb db, IOptions<SiteOptions> site, Notifie
             await notify.SendAsync(address, "Your Ecordia Assess sign-in link",
                 "<p>Here's your link to sign in to Ecordia Assess. It works once, for the next 15 minutes.</p><p>If you didn't ask for this, ignore this email.</p>",
                 link, "Sign in to Ecordia Assess", ct);
+            if (env.IsDevelopment()) DevLink = link;
         }
         Sent = true;
         return Page();
